@@ -48,7 +48,7 @@ Multiple documents may live in one file. Solaria discovers YAML files whose `api
   - `description`;
   - `instructions`: Markdown files, concatenated in order, AGENTS.md style;
   - `model`: `preferred`, `fallback`, `effort`, using `provider:model` strings;
-  - `tools`: abstract `builtin` names, plus `mcp` references;
+  - `tools`: abstract `builtin` names, plus `mcp` references (ADR 0023 proposes replacing the abstract names with each host's own, keyed by provider);
   - `skills`: paths to [Agent Skills](https://agentskills.io) folders;
   - `permissions` and `limits`;
   - since Scoped access and hosting: `vaults` (ADR 0016), and the run input `workspace` (ADR 0017). ADR 0022 removed the run input `repositories`.
