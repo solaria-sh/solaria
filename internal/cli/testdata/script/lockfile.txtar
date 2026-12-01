@@ -77,9 +77,9 @@ stderr '^Error: no Target named "nope"$'
 # for the whole file. lock writes the new format and names the targets
 # that need locking again.
 exec solaria lock -t dev
-replace solaria.lock '"definitionFormat": "solaria.sh/definition/v1"' '"definitionFormat": "solaria.sh/definition/v0"'
+replace solaria.lock '"definitionFormat": "solaria.sh/definition/v2"' '"definitionFormat": "solaria.sh/definition/v0"'
 ! exec solaria plan -t prod
-stderr '^solaria.lock: error: written for definition format solaria.sh/definition/v0, but this Solaria computes digests in solaria.sh/definition/v1, so every digest has changed; run solaria lock -t <target> for each target in it$'
+stderr '^solaria.lock: error: written for definition format solaria.sh/definition/v0, but this Solaria computes digests in solaria.sh/definition/v2, so every digest has changed; run solaria lock -t <target> for each target in it$'
 stderr '^Error: plan failed with 1 error$'
 exec solaria lock -t prod
 stdout '^Locked Target "prod" in solaria.lock; its pins didn''t change.$'
@@ -121,17 +121,17 @@ stdout '^Destroy complete: 0 created, 0 updated, 0 replaced, 1 deleted'
 
 -- lock-prod.txt --
 Locked Target "prod" in solaria.lock:
-  +  Agent/triage  sha256:aee6fa6c5659
+  +  Agent/triage  sha256:f8777a9cc6e9
 -- want-lock.json --
 {
   "format": "solaria.sh/lock/v2",
-  "definitionFormat": "solaria.sh/definition/v1",
+  "definitionFormat": "solaria.sh/definition/v2",
   "targets": {
     "prod": {
       "agents": {
         "Agent/triage": {
-          "specDigest": "sha256:aee6fa6c5659a0bdd1b2ebf1c518693571ffd3e96e6d6d5a9c5f48ff9b260fc9",
-          "resolvedDigest": "sha256:aee6fa6c5659a0bdd1b2ebf1c518693571ffd3e96e6d6d5a9c5f48ff9b260fc9"
+          "specDigest": "sha256:f8777a9cc6e9ea95ba5d2a510fef4559bf2e984f547b69cd9b6df7e139195636",
+          "resolvedDigest": "sha256:f8777a9cc6e9ea95ba5d2a510fef4559bf2e984f547b69cd9b6df7e139195636"
         }
       }
     }

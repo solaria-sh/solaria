@@ -6,10 +6,10 @@ Target ma-self-hosted (managed-agents/self-hosted)
       note: lists the tools of McpServer files once the worker image is built
 
   + Agent/reviewer
-      resolvedDigest: sha256:e5264a3555c6
+      resolvedDigest: sha256:d37d70af88c3
 
   + Agent/scribe
-      resolvedDigest: sha256:59f43f0c83d5
+      resolvedDigest: sha256:5dbe960973dc
       note: declares the tools of McpServer files, which apply lists when it builds the worker
 
 Plan: 3 to create, 0 to update, 0 to replace, 0 to delete or archive.
@@ -48,8 +48,8 @@ POST /v1/agents
     "metadata": {
       "solaria_environment": "tools",
       "solaria_logical_id": "Agent/reviewer",
-      "solaria_resolved_digest": "sha256:e5264a3555c672c006435903f3271411dd509c553a63f51150aa6433b2c49ed4",
-      "solaria_spec_digest": "sha256:e5264a3555c672c006435903f3271411dd509c553a63f51150aa6433b2c49ed4",
+      "solaria_resolved_digest": "sha256:d37d70af88c3f157c5a55958f3ab74a7b35902576f851df8cd55e0aadc18f618",
+      "solaria_spec_digest": "sha256:d37d70af88c3f157c5a55958f3ab74a7b35902576f851df8cd55e0aadc18f618",
       "solaria_target": "ma-self-hosted"
     },
     "model": {
@@ -70,6 +70,13 @@ POST /v1/agents
         "configs": [
           {
             "enabled": true,
+            "name": "bash",
+            "permission_policy": {
+              "type": "always_ask"
+            }
+          },
+          {
+            "enabled": true,
             "name": "grep",
             "permission_policy": {
               "type": "always_allow"
@@ -80,13 +87,6 @@ POST /v1/agents
             "name": "read",
             "permission_policy": {
               "type": "always_allow"
-            }
-          },
-          {
-            "enabled": true,
-            "name": "bash",
-            "permission_policy": {
-              "type": "always_ask"
             }
           },
           {
@@ -128,8 +128,8 @@ POST /v1/agents
     "metadata": {
       "solaria_environment": "tools",
       "solaria_logical_id": "Agent/scribe",
-      "solaria_resolved_digest": "sha256:59f43f0c83d5f7f43ea35a84543e6b275d9b2ff0277db279aa4d9dfdec92a72b",
-      "solaria_spec_digest": "sha256:59f43f0c83d5f7f43ea35a84543e6b275d9b2ff0277db279aa4d9dfdec92a72b",
+      "solaria_resolved_digest": "sha256:5dbe960973dcef9195daf27da2f4e7676bb66ad990fd7f9eb8c037f0a259e077",
+      "solaria_spec_digest": "sha256:5dbe960973dcef9195daf27da2f4e7676bb66ad990fd7f9eb8c037f0a259e077",
       "solaria_target": "ma-self-hosted"
     },
     "model": {
@@ -249,7 +249,7 @@ Target ma-self-hosted (managed-agents/self-hosted)
 
   ~ Agent/scribe
       ~ tools.mcp.files.allowTools: (none) -> ["read_file"]
-      resolvedDigest: sha256:59f43f0c83d5 -> sha256:270f1125de29
+      resolvedDigest: sha256:5dbe960973dc -> sha256:c6e33bed8592
       note: creates a new agent version; sessions pinned to an earlier one keep it
 
 Plan: 0 to create, 1 to update, 0 to replace, 0 to delete or archive.
@@ -265,8 +265,8 @@ POST /v1/agents/agent_05
     "metadata": {
       "solaria_environment": "tools",
       "solaria_logical_id": "Agent/scribe",
-      "solaria_resolved_digest": "sha256:270f1125de29c9a092440caace495933bfb645a952f294a8d158e3f425933ffa",
-      "solaria_spec_digest": "sha256:270f1125de29c9a092440caace495933bfb645a952f294a8d158e3f425933ffa",
+      "solaria_resolved_digest": "sha256:c6e33bed8592bb069b082383d74c4c02c178025b34e6b1fa5bd9571aa3c4086b",
+      "solaria_spec_digest": "sha256:c6e33bed8592bb069b082383d74c4c02c178025b34e6b1fa5bd9571aa3c4086b",
       "solaria_target": "ma-self-hosted"
     },
     "model": {
@@ -308,7 +308,7 @@ Target ma-self-hosted (managed-agents/self-hosted)
 
   ~ Agent/scribe
       ~ tools.mcp.files.spec.packages: (293 bytes) -> (293 bytes)
-      resolvedDigest: sha256:270f1125de29 -> sha256:76cbe254e040
+      resolvedDigest: sha256:c6e33bed8592 -> sha256:774cf76dffda
       note: declares the tools of McpServer files, which apply lists when it builds the worker
       note: creates a new agent version; sessions pinned to an earlier one keep it
 
@@ -337,8 +337,8 @@ POST /v1/agents/agent_05
     "metadata": {
       "solaria_environment": "tools",
       "solaria_logical_id": "Agent/scribe",
-      "solaria_resolved_digest": "sha256:76cbe254e04056a8a8122de9a6bcdd1edf7ed9356b1a8258f2e8a6ad515e2048",
-      "solaria_spec_digest": "sha256:76cbe254e04056a8a8122de9a6bcdd1edf7ed9356b1a8258f2e8a6ad515e2048",
+      "solaria_resolved_digest": "sha256:774cf76dffda7831ab4fa8913246208845955ac015f2f2880c5d1d173e6a784e",
+      "solaria_spec_digest": "sha256:774cf76dffda7831ab4fa8913246208845955ac015f2f2880c5d1d173e6a784e",
       "solaria_target": "ma-self-hosted"
     },
     "model": {

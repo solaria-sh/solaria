@@ -134,8 +134,18 @@ func mapNamedTypes(t reflect.Type) *jsonschema.Schema {
 		return &jsonschema.Schema{Type: "string", Pattern: modelPattern}
 	case reflect.TypeFor[v1alpha1.Effort]():
 		return enum(v1alpha1.EffortLow, v1alpha1.EffortMedium, v1alpha1.EffortHigh, v1alpha1.EffortXHigh, v1alpha1.EffortMax)
-	case reflect.TypeFor[v1alpha1.BuiltinTool]():
-		return enum(v1alpha1.BuiltinTools...)
+	case reflect.TypeFor[v1alpha1.BuiltinTools]():
+		// Keys are provider names; validate checks each name against its
+		// provider's list (ADR 0023).
+		return &jsonschema.Schema{
+			Type:          "object",
+			PropertyNames: &jsonschema.Schema{Pattern: namePattern},
+			AdditionalProperties: &jsonschema.Schema{
+				Type:        "array",
+				Items:       &jsonschema.Schema{Type: "string", MinLength: ptr(uint64(1))},
+				UniqueItems: true,
+			},
+		}
 	case reflect.TypeFor[v1alpha1.NetworkMode]():
 		return enum(v1alpha1.NetworkLimited, v1alpha1.NetworkUnrestricted)
 	case reflect.TypeFor[v1alpha1.Access]():

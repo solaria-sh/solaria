@@ -1,7 +1,7 @@
 {
   "format": "solaria.sh/plan/v2",
   "solariaVersion": "dev",
-  "definitionFormat": "solaria.sh/definition/v1",
+  "definitionFormat": "solaria.sh/definition/v2",
   "target": "dev",
   "provider": "limited",
   "placement": "here",

@@ -71,8 +71,8 @@ ENTRYPOINT ["/opt/solaria/agent/venv/bin/python","/opt/solaria/agent/launch.py"]
     "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
     "ENABLE_CLAUDEAI_MCP_SERVERS": "false",
     "SOLARIA_LOGICAL_ID": "Agent/helper",
-    "SOLARIA_RESOLVED_DIGEST": "sha256:22656a684ef587a9e3a43f9272d21dec1121bac0a73d2eaa3aff57cbd34cd469",
-    "SOLARIA_SPEC_DIGEST": "sha256:22656a684ef587a9e3a43f9272d21dec1121bac0a73d2eaa3aff57cbd34cd469",
+    "SOLARIA_RESOLVED_DIGEST": "sha256:e4992acfe3e858ba6c6d8f137bd822738af34fe92011f12f57a343b820c39162",
+    "SOLARIA_SPEC_DIGEST": "sha256:e4992acfe3e858ba6c6d8f137bd822738af34fe92011f12f57a343b820c39162",
     "SOLARIA_TARGET": "ci-docker"
   },
   "scratch": {
@@ -101,7 +101,7 @@ ENTRYPOINT ["/opt/solaria/agent/venv/bin/python","/opt/solaria/agent/launch.py"]
   "agent": {
     "logicalId": "Agent/helper",
     "target": "ci-docker",
-    "resolvedDigest": "sha256:22656a684ef587a9e3a43f9272d21dec1121bac0a73d2eaa3aff57cbd34cd469"
+    "resolvedDigest": "sha256:e4992acfe3e858ba6c6d8f137bd822738af34fe92011f12f57a343b820c39162"
   },
   "sdk": {
     "runtime": "python",
@@ -157,9 +157,9 @@ claude-agent-sdk==0.2.178
 === system-prompt.md
 You answer questions about the docs.
 === image
-solaria/ci-docker/helper:711ca15b4eca for linux/amd64
+solaria/ci-docker/helper:7885e61211bc for linux/amd64
 === run
-docker run --rm -i --platform linux/amd64 --memory 8g --volume "$PWD":/workspace --env ANTHROPIC_API_KEY solaria/ci-docker/helper:711ca15b4eca
+docker run --rm -i --platform linux/amd64 --memory 8g --volume "$PWD":/workspace --env ANTHROPIC_API_KEY solaria/ci-docker/helper:7885e61211bc
 === invocation
 {
   "argv": [
@@ -175,7 +175,7 @@ docker run --rm -i --platform linux/amd64 --memory 8g --volume "$PWD":/workspace
     "{workspace}:/workspace",
     "--env",
     "ANTHROPIC_API_KEY",
-    "solaria/ci-docker/helper:711ca15b4eca"
+    "solaria/ci-docker/helper:7885e61211bc"
   ],
   "workspace": "mount",
   "workspaceAccess": "read-write",
@@ -190,10 +190,10 @@ docker run --rm -i --platform linux/amd64 --memory 8g --volume "$PWD":/workspace
 }
 === labels
 sh.solaria.logical-id=Agent/helper
-sh.solaria.resolved-digest=sha256:22656a684ef587a9e3a43f9272d21dec1121bac0a73d2eaa3aff57cbd34cd469
+sh.solaria.resolved-digest=sha256:e4992acfe3e858ba6c6d8f137bd822738af34fe92011f12f57a343b820c39162
 sh.solaria.sdk-runtime=python
 sh.solaria.sdk-version=0.2.178
-sh.solaria.spec-digest=sha256:22656a684ef587a9e3a43f9272d21dec1121bac0a73d2eaa3aff57cbd34cd469
+sh.solaria.spec-digest=sha256:e4992acfe3e858ba6c6d8f137bd822738af34fe92011f12f57a343b820c39162
 sh.solaria.target=ci-docker
 === sandbox image
 solaria/ci-docker/helper-sandbox:a54c06c78810 from $ROOT/sandbox.Dockerfile

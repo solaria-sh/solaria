@@ -97,6 +97,14 @@ A local process sees everything its user has: settings, skills and plugins in th
 
 **Managed settings are the exception on `process`.** A machine can carry settings that every Claude Code process obeys, and no process can turn them off: `managed-settings.json`, `managed-settings.d/` and `managed-mcp.json` in `/Library/Application Support/ClaudeCode/` (macOS), `/etc/claude-code/` (Linux) or `C:\Program Files\ClaudeCode\` (Windows), a macOS configuration profile, or the Windows policy registry. Plan warns about each one it finds. A container doesn't see them, so `docker` is the placement that keeps them out. Settings an organization's server pushes when a session signs in can't be seen in advance on either placement.
 
+## Built-in tools
+
+An agent names Claude Code's own tools in `tools.builtin.claude-agent-sdk` ([ADR 0023](../adr/0023-provider-native-builtin-tools.md)). Validate accepts the tools of the SDK version Solaria pins, `BUILTIN_TOOL_NAMES` in `@anthropic-ai/claude-agent-sdk` 0.3.319:
+
+`Agent`, `Artifact`, `AskUserQuestion`, `Bash`, `ClaudeDesign`, `CronCreate`, `CronDelete`, `CronList`, `Edit`, `EndConversation`, `EnterPlanMode`, `EnterWorktree`, `ExitPlanMode`, `ExitWorktree`, `Glob`, `Grep`, `LSP`, `ListAgents`, `ListMcpResourcesTool`, `Monitor`, `NotebookEdit`, `OfferChromeSetup`, `PowerShell`, `Projects`, `ProposeGoal`, `PushNotification`, `Read`, `ReadMcpResourceDirTool`, `ReadMcpResourceTool`, `ReadNotifications`, `RemoteTrigger`, `ReportFindings`, `ScheduleWakeup`, `SendFeedback`, `SendMessage`, `SendUserFile`, `SendUserMessage`, `ShareOnboardingGuide`, `ShowOnboardingRolePicker`, `Skill`, `SubagentHandback`, `TaskCreate`, `TaskGet`, `TaskList`, `TaskStop`, `TaskUpdate`, `TodoWrite`, `ToolSearch`, `WaitForMcpServers`, `WebFetch`, `WebSearch`, `Workflow`, `Write`, `propose_skills`.
+
+Solaria adds `Skill` when the agent has skills. A tool from a newer SDK than the pinned one needs a newer Solaria, even with `providers.claude-agent-sdk.version`.
+
 ## What a run prints
 
 The launcher prints one JSON object on stdout: the SDK's result plus the agent's identity.
@@ -128,7 +136,7 @@ When the agent has `output.schema`, `structured_output` holds the answer: a JSON
 | `model.preferred` | `model` |
 | `model.fallback` | `fallbackModel`, as a comma-separated chain. Claude Code caps a chain at three models, so plan warns when there are more than two fallbacks. |
 | `model.effort` | `effort` |
-| `tools.builtin` | `tools`, the exact list of built-in tools: `shell` is `Bash`, `read` is `Read`, `web_fetch` is `WebFetch`, and so on |
+| `tools.builtin.claude-agent-sdk` | `tools`, the exact list of built-in tools, as written. See [Built-in tools](#built-in-tools). |
 | `tools.mcp` | `mcpServers`. A remote is used when the server has one, over streamable HTTP or SSE; otherwise `npx` or `uvx` runs the package. |
 | `allowTools` | `allowedTools` lists `mcp__<server>__<tool>` for each. The server's other tools are denied when called, but the agent still sees them, so plan warns. |
 | `skills` | A local plugin in `plugins`, with each skill in `skills` as `<agent>:<skill>` |

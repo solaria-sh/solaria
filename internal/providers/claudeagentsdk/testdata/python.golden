@@ -40,8 +40,8 @@
     "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
     "ENABLE_CLAUDEAI_MCP_SERVERS": "false",
     "SOLARIA_LOGICAL_ID": "Agent/helper",
-    "SOLARIA_RESOLVED_DIGEST": "sha256:22656a684ef587a9e3a43f9272d21dec1121bac0a73d2eaa3aff57cbd34cd469",
-    "SOLARIA_SPEC_DIGEST": "sha256:22656a684ef587a9e3a43f9272d21dec1121bac0a73d2eaa3aff57cbd34cd469",
+    "SOLARIA_RESOLVED_DIGEST": "sha256:e4992acfe3e858ba6c6d8f137bd822738af34fe92011f12f57a343b820c39162",
+    "SOLARIA_SPEC_DIGEST": "sha256:e4992acfe3e858ba6c6d8f137bd822738af34fe92011f12f57a343b820c39162",
     "SOLARIA_TARGET": "ci"
   },
   "scratch": {
@@ -70,7 +70,7 @@
   "agent": {
     "logicalId": "Agent/helper",
     "target": "ci",
-    "resolvedDigest": "sha256:22656a684ef587a9e3a43f9272d21dec1121bac0a73d2eaa3aff57cbd34cd469"
+    "resolvedDigest": "sha256:e4992acfe3e858ba6c6d8f137bd822738af34fe92011f12f57a343b820c39162"
   },
   "sdk": {
     "runtime": "python",

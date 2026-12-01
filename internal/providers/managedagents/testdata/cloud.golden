@@ -5,7 +5,7 @@ Target ma-cloud (managed-agents/cloud)
   + Environment/python
 
   + Agent/reviewer
-      resolvedDigest: sha256:e5264a3555c6
+      resolvedDigest: sha256:d37d70af88c3
 
 Plan: 2 to create, 0 to update, 0 to replace, 0 to delete or archive.
 --- apply requests
@@ -62,8 +62,8 @@ POST /v1/agents
     "metadata": {
       "solaria_environment": "python",
       "solaria_logical_id": "Agent/reviewer",
-      "solaria_resolved_digest": "sha256:e5264a3555c672c006435903f3271411dd509c553a63f51150aa6433b2c49ed4",
-      "solaria_spec_digest": "sha256:e5264a3555c672c006435903f3271411dd509c553a63f51150aa6433b2c49ed4",
+      "solaria_resolved_digest": "sha256:d37d70af88c3f157c5a55958f3ab74a7b35902576f851df8cd55e0aadc18f618",
+      "solaria_spec_digest": "sha256:d37d70af88c3f157c5a55958f3ab74a7b35902576f851df8cd55e0aadc18f618",
       "solaria_target": "ma-cloud"
     },
     "model": {
@@ -84,6 +84,13 @@ POST /v1/agents
         "configs": [
           {
             "enabled": true,
+            "name": "bash",
+            "permission_policy": {
+              "type": "always_ask"
+            }
+          },
+          {
+            "enabled": true,
             "name": "grep",
             "permission_policy": {
               "type": "always_allow"
@@ -94,13 +101,6 @@ POST /v1/agents
             "name": "read",
             "permission_policy": {
               "type": "always_allow"
-            }
-          },
-          {
-            "enabled": true,
-            "name": "bash",
-            "permission_policy": {
-              "type": "always_ask"
             }
           },
           {
@@ -155,7 +155,7 @@ Target ma-cloud (managed-agents/cloud)
   ~ Agent/reviewer
       ~ instructions[0]: text changed (1 line -> 1 line)
       ~ skills.triage.files.SKILL.md: sha256:5cfd7f59d395 -> sha256:af90c410b928
-      resolvedDigest: sha256:e5264a3555c6 -> sha256:8e3dd40de83c
+      resolvedDigest: sha256:d37d70af88c3 -> sha256:56a8b3a68c08
       note: creates a new agent version; sessions pinned to an earlier one keep it
 
 Plan: 0 to create, 1 to update, 0 to replace, 0 to delete or archive.
@@ -184,8 +184,8 @@ POST /v1/agents/agent_04
     "metadata": {
       "solaria_environment": "python",
       "solaria_logical_id": "Agent/reviewer",
-      "solaria_resolved_digest": "sha256:8e3dd40de83ca8368d2f916a26d3314d71cd51edaf2daffaa861f2f726a9fc3d",
-      "solaria_spec_digest": "sha256:8e3dd40de83ca8368d2f916a26d3314d71cd51edaf2daffaa861f2f726a9fc3d",
+      "solaria_resolved_digest": "sha256:56a8b3a68c0872d2ab1432eca1567a6b3923b833d4e26cfe1721dbc7098e7044",
+      "solaria_spec_digest": "sha256:56a8b3a68c0872d2ab1432eca1567a6b3923b833d4e26cfe1721dbc7098e7044",
       "solaria_target": "ma-cloud"
     },
     "model": {
@@ -206,6 +206,13 @@ POST /v1/agents/agent_04
         "configs": [
           {
             "enabled": true,
+            "name": "bash",
+            "permission_policy": {
+              "type": "always_ask"
+            }
+          },
+          {
+            "enabled": true,
             "name": "grep",
             "permission_policy": {
               "type": "always_allow"
@@ -216,13 +223,6 @@ POST /v1/agents/agent_04
             "name": "read",
             "permission_policy": {
               "type": "always_allow"
-            }
-          },
-          {
-            "enabled": true,
-            "name": "bash",
-            "permission_policy": {
-              "type": "always_ask"
             }
           },
           {
@@ -285,8 +285,8 @@ POST /v1/agents/agent_04
     "metadata": {
       "solaria_environment": "python",
       "solaria_logical_id": "Agent/reviewer",
-      "solaria_resolved_digest": "sha256:8e3dd40de83ca8368d2f916a26d3314d71cd51edaf2daffaa861f2f726a9fc3d",
-      "solaria_spec_digest": "sha256:8e3dd40de83ca8368d2f916a26d3314d71cd51edaf2daffaa861f2f726a9fc3d",
+      "solaria_resolved_digest": "sha256:56a8b3a68c0872d2ab1432eca1567a6b3923b833d4e26cfe1721dbc7098e7044",
+      "solaria_spec_digest": "sha256:56a8b3a68c0872d2ab1432eca1567a6b3923b833d4e26cfe1721dbc7098e7044",
       "solaria_target": "ma-cloud"
     },
     "model": {
@@ -307,6 +307,13 @@ POST /v1/agents/agent_04
         "configs": [
           {
             "enabled": true,
+            "name": "bash",
+            "permission_policy": {
+              "type": "always_ask"
+            }
+          },
+          {
+            "enabled": true,
             "name": "grep",
             "permission_policy": {
               "type": "always_allow"
@@ -317,13 +324,6 @@ POST /v1/agents/agent_04
             "name": "read",
             "permission_policy": {
               "type": "always_allow"
-            }
-          },
-          {
-            "enabled": true,
-            "name": "bash",
-            "permission_policy": {
-              "type": "always_ask"
             }
           },
           {
@@ -368,7 +368,7 @@ Target ma-cloud (managed-agents/cloud)
 
   ~ Agent/reviewer
       ~ instructions[0]: text changed (1 line -> 1 line)
-      resolvedDigest: sha256:8e3dd40de83c -> sha256:69db323e544a
+      resolvedDigest: sha256:56a8b3a68c08 -> sha256:5050724e70de
       note: creates a new agent version; sessions pinned to an earlier one keep it
 
 Plan: 0 to create, 1 to update, 0 to replace, 0 to delete or archive.
@@ -386,8 +386,8 @@ POST /v1/agents/agent_04
     "metadata": {
       "solaria_environment": "python",
       "solaria_logical_id": "Agent/reviewer",
-      "solaria_resolved_digest": "sha256:69db323e544a7852782d7a689f282d2707bc8146fdbfaae280f79de09051e521",
-      "solaria_spec_digest": "sha256:69db323e544a7852782d7a689f282d2707bc8146fdbfaae280f79de09051e521",
+      "solaria_resolved_digest": "sha256:5050724e70decf547839b625e9880dabb37b31efb3ae043f95763261a92b619f",
+      "solaria_spec_digest": "sha256:5050724e70decf547839b625e9880dabb37b31efb3ae043f95763261a92b619f",
       "solaria_target": "ma-cloud"
     },
     "model": {
@@ -408,6 +408,13 @@ POST /v1/agents/agent_04
         "configs": [
           {
             "enabled": true,
+            "name": "bash",
+            "permission_policy": {
+              "type": "always_ask"
+            }
+          },
+          {
+            "enabled": true,
             "name": "grep",
             "permission_policy": {
               "type": "always_allow"
@@ -418,13 +425,6 @@ POST /v1/agents/agent_04
             "name": "read",
             "permission_policy": {
               "type": "always_allow"
-            }
-          },
-          {
-            "enabled": true,
-            "name": "bash",
-            "permission_policy": {
-              "type": "always_ask"
             }
           },
           {
@@ -473,7 +473,7 @@ Target ma-cloud (managed-agents/cloud)
   ~ Agent/reviewer (changed outside Solaria since the last apply)
       ~ instructions[0]: text changed (1 line -> 1 line)
       ~ skills.triage: {files} -> (none)
-      resolvedDigest: sha256:8e3dd40de83c -> sha256:dca3a601547b
+      resolvedDigest: sha256:56a8b3a68c08 -> sha256:16ac1a11e538
       note: creates a new agent version; sessions pinned to an earlier one keep it
 
 Plan: 0 to create, 1 to update, 0 to replace, 0 to delete or archive.
@@ -494,8 +494,8 @@ POST /v1/agents/agent_04
     "metadata": {
       "solaria_environment": "python",
       "solaria_logical_id": "Agent/reviewer",
-      "solaria_resolved_digest": "sha256:dca3a601547bc6728c75b7a7e7671c9775dc043f80ad1d82c8f4e91f7e6206f3",
-      "solaria_spec_digest": "sha256:dca3a601547bc6728c75b7a7e7671c9775dc043f80ad1d82c8f4e91f7e6206f3",
+      "solaria_resolved_digest": "sha256:16ac1a11e538c577f91b6e2a8e2edd2e3602f1382d9100ec381c7a16f24295ed",
+      "solaria_spec_digest": "sha256:16ac1a11e538c577f91b6e2a8e2edd2e3602f1382d9100ec381c7a16f24295ed",
       "solaria_target": "ma-cloud"
     },
     "model": {
@@ -510,6 +510,13 @@ POST /v1/agents/agent_04
         "configs": [
           {
             "enabled": true,
+            "name": "bash",
+            "permission_policy": {
+              "type": "always_ask"
+            }
+          },
+          {
+            "enabled": true,
             "name": "grep",
             "permission_policy": {
               "type": "always_allow"
@@ -520,13 +527,6 @@ POST /v1/agents/agent_04
             "name": "read",
             "permission_policy": {
               "type": "always_allow"
-            }
-          },
-          {
-            "enabled": true,
-            "name": "bash",
-            "permission_policy": {
-              "type": "always_ask"
             }
           },
           {
@@ -576,7 +576,7 @@ Target ma-cloud (managed-agents/cloud)
   + Environment/plain
 
   + Agent/summarizer
-      resolvedDigest: sha256:f5cb564aade5
+      resolvedDigest: sha256:c67c328721e3
 
 Plan: 2 to create, 0 to update, 0 to replace, 0 to delete or archive.
 --- refresh requests
@@ -615,8 +615,8 @@ POST /v1/agents
     "metadata": {
       "solaria_environment": "plain",
       "solaria_logical_id": "Agent/summarizer",
-      "solaria_resolved_digest": "sha256:f5cb564aade5b9a0225bc3f44d6ebe43c6783ea48e6e6a8f016e35c89c42d808",
-      "solaria_spec_digest": "sha256:f5cb564aade5b9a0225bc3f44d6ebe43c6783ea48e6e6a8f016e35c89c42d808",
+      "solaria_resolved_digest": "sha256:c67c328721e3829ed46b04ab586e489646e4bbd79e42a3dbacfb4c95dd754351",
+      "solaria_spec_digest": "sha256:c67c328721e3829ed46b04ab586e489646e4bbd79e42a3dbacfb4c95dd754351",
       "solaria_target": "ma-cloud"
     },
     "model": {

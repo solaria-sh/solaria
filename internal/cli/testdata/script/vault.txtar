@@ -70,7 +70,7 @@ Target ma-cloud (managed-agents/cloud)
       note: sessions of Agent/reviewer attach it when they start
 
   + Agent/reviewer
-      resolvedDigest: sha256:df96400566f9
+      resolvedDigest: sha256:91316e439281
 
 Plan: 3 to create, 0 to update, 0 to replace, 0 to delete or archive.
 -- ma-state.json --

@@ -77,8 +77,15 @@ func checkCapabilities(a *resolve.Agent, caps provider.Capabilities, file, envFi
 	if d.Output != nil && !caps.OutputSchema {
 		errorf("spec.output.schema can't be enforced here; this host doesn't support output schemas (ADR 0019)")
 	}
-	if len(d.Permissions.Ask) > 0 && !caps.Approvals {
-		warnf("this host can't ask for approval in unattended runs, so %s will be denied", strings.Join(d.Permissions.Ask, ", "))
+	// An agent that lists built-in tools for other providers but not this
+	// one has likely forgotten this host's list (ADR 0023). One with no
+	// lists at all uses no built-in tools anywhere.
+	if _, ok := d.Tools.BuiltinFor(a.Provider); !ok && len(d.Tools.Builtin) > 0 {
+		warnf("spec.tools.builtin lists %s but not %s, so this agent gets no built-in tools here; add a %s list, or [] for none (ADR 0023)",
+			strings.Join(sortedKeys(d.Tools.Builtin), ", "), a.Provider, a.Provider)
+	}
+	if asked := slices.Concat(d.Permissions.Ask.Builtin[a.Provider], d.Permissions.Ask.MCP); len(asked) > 0 && !caps.Approvals {
+		warnf("this host can't ask for approval in unattended runs, so %s will be denied", strings.Join(asked, ", "))
 	}
 	// Limits are budgets, not access, so one the host can't enforce only
 	// warns (ADR 0004).

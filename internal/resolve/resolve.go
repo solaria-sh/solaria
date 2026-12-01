@@ -316,7 +316,7 @@ func agent(set *config.Set, r *config.Resource, env *v1alpha1.Target) (Agent, er
 	}
 	resolved := spec
 	if o, ok := env.Spec.Overrides[r.Name]; ok {
-		resolved, err = override(spec, o)
+		resolved, err = override(spec, o, env.Spec.Provider)
 		if err != nil {
 			return Agent{}, err
 		}
@@ -366,9 +366,9 @@ func definition(set *config.Set, r *config.Resource) (Definition, map[string]str
 			Fallback:  modelRefs(s.Model.Fallback),
 			Effort:    s.Model.Effort,
 		},
-		Tools:       Tools{Builtin: []string{}, MCP: map[string]MCPServer{}},
+		Tools:       Tools{Builtin: map[string][]string{}, MCP: map[string]MCPServer{}},
 		Skills:      map[string]Skill{},
-		Permissions: Permissions{Ask: []string{}},
+		Permissions: Permissions{Ask: Ask{MCP: []string{}, Builtin: map[string][]string{}}},
 		Providers:   map[string]ProviderFields{},
 	}
 
@@ -381,10 +381,7 @@ func definition(set *config.Set, r *config.Resource) (Definition, map[string]str
 	}
 
 	if t := s.Tools; t != nil {
-		for _, b := range t.Builtin {
-			d.Tools.Builtin = append(d.Tools.Builtin, string(b))
-		}
-		slices.Sort(d.Tools.Builtin)
+		d.Tools.Builtin = byProvider(t.Builtin)
 		for _, ref := range t.MCP {
 			srv := set.Lookup(v1alpha1.KindMcpServer, ref.Ref)
 			if srv == nil {
@@ -410,8 +407,8 @@ func definition(set *config.Set, r *config.Resource) (Definition, map[string]str
 		skillDirs[filepath.Base(folder)] = folder
 	}
 
-	if p := s.Permissions; p != nil {
-		d.Permissions.Ask = sorted(p.Ask)
+	if p := s.Permissions; p != nil && p.Ask != nil {
+		d.Permissions.Ask = Ask{MCP: sorted(p.Ask.MCP), Builtin: byProvider(p.Ask.Builtin)}
 	}
 	for _, ref := range s.Vaults {
 		v := set.Lookup(v1alpha1.KindVault, ref.Ref)
@@ -445,8 +442,9 @@ func definition(set *config.Set, r *config.Resource) (Definition, map[string]str
 }
 
 // override applies a target's override to a definition, returning a
-// new definition and leaving the original untouched.
-func override(d Definition, o v1alpha1.AgentOverride) (Definition, error) {
+// new definition and leaving the original untouched. provider is the
+// target's: its built-in tools are the ones an override names (ADR 0023).
+func override(d Definition, o v1alpha1.AgentOverride, provider string) (Definition, error) {
 	if m := o.Model; m != nil {
 		if m.Preferred != "" {
 			d.Model.Preferred = m.Preferred
@@ -459,21 +457,32 @@ func override(d Definition, o v1alpha1.AgentOverride) (Definition, error) {
 		}
 	}
 	if t := o.Tools; t != nil {
-		tools, err := narrowTools(d.Tools, t)
+		tools, err := narrowTools(d.Tools, t, provider)
 		if err != nil {
 			return Definition{}, err
 		}
 		d.Tools = tools
 	}
-	if p := o.Permissions; p != nil {
-		d.Permissions.Ask = slices.Compact(sorted(append(slices.Clone(d.Permissions.Ask), p.Ask...)))
+	if p := o.Permissions; p != nil && p.Ask != nil {
+		ask := Ask{MCP: slices.Compact(sorted(append(slices.Clone(d.Permissions.Ask.MCP), p.Ask.MCP...))), Builtin: maps.Clone(d.Permissions.Ask.Builtin)}
+		if len(p.Ask.Builtin) > 0 {
+			ask.Builtin[provider] = slices.Compact(sorted(append(slices.Clone(ask.Builtin[provider]), p.Ask.Builtin...)))
+		}
+		d.Permissions.Ask = ask
 	}
 	if o.Tools != nil || o.Permissions != nil {
 		// An ask entry for a tool this target removed has nothing left
 		// to ask about. validate reports one the override itself names.
-		d.Permissions.Ask = slices.DeleteFunc(slices.Clone(d.Permissions.Ask), func(tool string) bool {
-			return !d.Tools.has(tool)
-		})
+		ask := Ask{MCP: slices.DeleteFunc(slices.Clone(d.Permissions.Ask.MCP), func(tool string) bool {
+			return !d.Tools.hasMCP(tool)
+		}), Builtin: maps.Clone(d.Permissions.Ask.Builtin)}
+		if asked, ok := ask.Builtin[provider]; ok {
+			kept, _ := d.Tools.BuiltinFor(provider)
+			ask.Builtin[provider] = slices.DeleteFunc(slices.Clone(asked), func(tool string) bool {
+				return !slices.Contains(kept, tool)
+			})
+		}
+		d.Permissions.Ask = ask
 	}
 	if o.Limits != nil {
 		lim, err := limits(d.Limits, o.Limits)
@@ -519,17 +528,19 @@ func vault(spec v1alpha1.VaultSpec) Vault {
 // narrowTools applies an override's tools to an agent's, returning new
 // Tools. An override can only take tools away (ADR 0004); one that would
 // add a tool is an error, which validate reports first with its position.
-func narrowTools(t Tools, o *v1alpha1.ToolsOverride) (Tools, error) {
-	out := Tools{Builtin: t.Builtin, MCP: maps.Clone(t.MCP)}
+func narrowTools(t Tools, o *v1alpha1.ToolsOverride, provider string) (Tools, error) {
+	out := Tools{Builtin: maps.Clone(t.Builtin), MCP: maps.Clone(t.MCP)}
 	if o.Builtin != nil {
-		out.Builtin = []string{}
+		have, _ := t.BuiltinFor(provider)
+		kept := []string{}
 		for _, b := range o.Builtin {
-			if !slices.Contains(t.Builtin, string(b)) {
-				return Tools{}, fmt.Errorf("tools.builtin: %q is not one of the agent's built-in tools", b)
+			if !slices.Contains(have, b) {
+				return Tools{}, fmt.Errorf("tools.builtin: %q is not one of the agent's built-in tools on %s", b, provider)
 			}
-			out.Builtin = append(out.Builtin, string(b))
+			kept = append(kept, b)
 		}
-		slices.Sort(out.Builtin)
+		slices.Sort(kept)
+		out.Builtin[provider] = kept
 	}
 	for _, m := range o.MCP {
 		srv, ok := out.MCP[m.Ref]
@@ -547,13 +558,10 @@ func narrowTools(t Tools, o *v1alpha1.ToolsOverride) (Tools, error) {
 	return out, nil
 }
 
-// has reports whether a permissions.ask entry (a builtin name, or
-// server/tool) names a tool in t.
-func (t Tools) has(tool string) bool {
-	server, name, isMCP := strings.Cut(tool, "/")
-	if !isMCP {
-		return slices.Contains(t.Builtin, tool)
-	}
+// hasMCP reports whether a permissions.ask.mcp entry (server/tool) names
+// a tool in t.
+func (t Tools) hasMCP(tool string) bool {
+	server, name, _ := strings.Cut(tool, "/")
 	srv, ok := t.MCP[server]
 	return ok && (srv.AllowTools == nil || slices.Contains(srv.AllowTools, name))
 }
@@ -677,5 +685,15 @@ func modelRefs(refs []v1alpha1.ModelRef) []string {
 func sorted(xs []string) []string {
 	out := append(make([]string, 0, len(xs)), xs...)
 	slices.Sort(out)
+	return out
+}
+
+// byProvider normalizes a provider-keyed tool map: every list sorted and
+// never nil, so an empty list and a missing key stay different.
+func byProvider(m v1alpha1.BuiltinTools) map[string][]string {
+	out := make(map[string][]string, len(m))
+	for p, tools := range m {
+		out[p] = sorted(tools)
+	}
 	return out
 }

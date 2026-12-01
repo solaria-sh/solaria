@@ -53,6 +53,29 @@
       ],
       "description": "Selects agents."
     },
+    "AskOverride": {
+      "properties": {
+        "mcp": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "uniqueItems": true,
+          "description": "MCP tools, as server/tool, out of the agent's tools in this target."
+        },
+        "builtin": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "uniqueItems": true,
+          "description": "Built-in tools, in this target's provider's names, out of the agent's tools in this target."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "description": "Lists tools to add to an agent's permissions.ask in one target."
+    },
     "AzureBlobState": {
       "properties": {
         "account": {
@@ -298,12 +321,8 @@
     "PermissionsOverride": {
       "properties": {
         "ask": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array",
-          "uniqueItems": true,
-          "description": "Tools to add to the agent's permissions.ask: a builtin name, or server/tool for an MCP tool. The agent's own entries stay."
+          "$ref": "#/$defs/AskOverride",
+          "description": "Tools to add to the agent's permissions.ask. The agent's own entries stay."
         }
       },
       "additionalProperties": false,
@@ -472,21 +491,11 @@
       "properties": {
         "builtin": {
           "items": {
-            "type": "string",
-            "enum": [
-              "shell",
-              "read",
-              "write",
-              "edit",
-              "glob",
-              "grep",
-              "web_fetch",
-              "web_search"
-            ]
+            "type": "string"
           },
           "type": "array",
           "uniqueItems": true,
-          "description": "Built-in tools to keep, out of the agent's spec.tools.builtin. Tools the agent has but this list leaves out are removed here; an empty list removes them all. Naming a tool the agent doesn't have is an error."
+          "description": "Built-in tools to keep, in this target's provider's names, out of the agent's spec.tools.builtin list for that provider. Tools the agent has but this list leaves out are removed here; an empty list removes them all. Naming a tool the agent doesn't have is an error."
         },
         "mcp": {
           "items": {

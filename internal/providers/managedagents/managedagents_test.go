@@ -857,7 +857,7 @@ func stHost(t *testing.T, r *rig) *state.EnvironmentEntry {
 func vaultProject(r *rig) {
 	r.t.Helper()
 	y := readFile(r.t, filepath.Join(r.dir, "solaria.yaml"))
-	y = strings.Replace(y, "  permissions: {ask: [shell]}\n", "  permissions: {ask: [shell]}\n  vaults: [{ref: tools}]\n", 1)
+	y = strings.Replace(y, "  permissions: {ask: {builtin: {managed-agents: [bash]}}}\n", "  permissions: {ask: {builtin: {managed-agents: [bash]}}}\n  vaults: [{ref: tools}]\n", 1)
 	y = strings.Replace(y, "      url: https://docs.example.com/mcp\n", "      url: https://docs.example.com/mcp\n      headers: [{name: Authorization, secretRef: DOCS_TOKEN}]\n", 1)
 	y += `---
 apiVersion: solaria.sh/v1alpha1
@@ -980,7 +980,7 @@ func TestWorkerServerErrors(t *testing.T) {
 		edit: func(r *rig) {
 			stdioProject(r, "1.2.0", "")
 			y := readFile(r.t, filepath.Join(r.dir, "files.yaml"))
-			r.edit("files.yaml", strings.Replace(y, "  tools:\n", "  permissions: {ask: [files/write_file]}\n  tools:\n", 1))
+			r.edit("files.yaml", strings.Replace(y, "  tools:\n", "  permissions: {ask: {mcp: [files/write_file]}}\n  tools:\n", 1))
 		},
 		want: `permissions.ask lists files/write_file, but McpServer "files" has no remote, so the worker runs it`,
 	}} {

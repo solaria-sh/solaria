@@ -43,7 +43,7 @@ metadata: {name: reader}
 spec:
   instructions: [role.md]
   model: {preferred: "anthropic:claude-haiku-5-5"}
-  tools: {builtin: [read, grep]}
+  tools: {builtin: {claude-agent-sdk: [Read, Grep], gitagent: [read_file, image_read], managed-agents: [read, grep]}}
   workspace: {access: read-only}
 ---
 apiVersion: solaria.sh/v1alpha1

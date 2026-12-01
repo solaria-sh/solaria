@@ -9,12 +9,12 @@ spec:
     fallback: [anthropic:claude-haiku-5-5, openai:gpt-6-astra]
     effort: high
   tools:
-    builtin: [shell, read, edit, grep]
+    builtin: {claude-agent-sdk: [Bash, Read, Edit, Grep, TodoWrite], managed-agents: [bash, read]}
     mcp:
       - {ref: github, allowTools: [create_issue, get_pull_request]}
       - {ref: docs}
   skills: [skills/triage]
-  permissions: {ask: [shell, github/create_issue]}
+  permissions: {ask: {mcp: [github/create_issue], builtin: {claude-agent-sdk: [Bash]}}}
   limits: {maxTurns: 40, timeout: 15m, maxTokens: 2000000, maxBudgetUsd: 5}
   output: {schema: review.schema.yaml}
 ---

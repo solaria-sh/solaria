@@ -45,7 +45,7 @@ A session starts in the environment of the agent's Environment. `solaria status 
 | `model.effort` | `model.effort` |
 | `model.fallback` | not supported; plan warns |
 | `instructions` | `system`, the files joined with a blank line |
-| `tools.builtin` | the `agent_toolset_20260401` toolset, with every tool off except those listed. `shell` becomes `bash`; the others keep their names. |
+| `tools.builtin.managed-agents` | the `agent_toolset_20260401` toolset, with every tool off except those listed: `bash`, `edit`, `glob`, `grep`, `read`, `web_fetch`, `web_search` and `write` ([ADR 0023](../adr/0023-provider-native-builtin-tools.md)) |
 | `tools.mcp` | `mcp_servers` (the server's streamable HTTP remote, else SSE) and one `mcp_toolset` each. On `self-hosted`, a server with only an npm or PyPI stdio package runs on the worker instead, and its tools become custom tools: see [MCP servers on the worker](#mcp-servers-on-the-worker). Other servers without a remote fail plan: Anthropic opens the connection. |
 | `allowTools` | the toolset's per-tool configs, with its default off, or the custom tools declared for a server on the worker |
 | `permissions.ask` | `always_ask` on that tool; every other tool is `always_allow`, because MCP toolsets would otherwise ask by default. A tool of a server on the worker fails plan: custom tools can't ask for approval. |

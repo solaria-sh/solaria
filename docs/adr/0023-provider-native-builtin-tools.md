@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-01
 decision-makers: Renan Tarouco da Fonseca
 ---
@@ -52,9 +52,9 @@ spec:
 
 - **Shape.** `spec.tools.builtin` maps a provider name to a list of that host's tool names. The keys are provider names, not placements: `claude-agent-sdk` covers `process` and `docker`, and `managed-agents` covers `cloud` and `self-hosted`.
 - **The provider owns the names.** Each provider publishes the built-in tools of the runtime version it pins, and its documentation page lists them. A name the provider doesn't know fails validation, and so plan, with the provider's list in the error. A tool from a runtime newer than the one Solaria was tested with needs a newer Solaria. An unknown provider key fails validation too.
-- **No list for a target's provider.** If an agent deploys through a target whose provider has no key in `tools.builtin`, it runs there without built-in tools, with only its MCP servers and whatever the host always offers. Plan warns, so a forgotten list doesn't go unnoticed. An explicit `[]` gives no tools without a warning.
+- **No list for a target's provider.** If an agent deploys through a target whose provider has no key in `tools.builtin`, it runs there without built-in tools, with only its MCP servers and whatever the host always offers. When the agent lists tools for other providers, plan warns, so a forgotten list doesn't go unnoticed. An explicit `[]` gives no tools without a warning, and so does an agent with no lists at all, which uses no built-in tools anywhere.
 - **`permissions.ask` is split by kind,** mirroring `tools`. `ask.mcp` is one shared list of `server/tool` names. `ask.builtin` is keyed by provider, and each list must be a subset of that provider's `tools.builtin` list. A host without approvals in unattended runs still denies these tools, and plan says so (ADR 0004).
-- **Target narrowing stays a plain list.** A Target has one provider, so `spec.overrides.<agent>.tools.builtin` is a list in that provider's names and must be a subset of the agent's list for it. An empty list removes them all, as today.
+- **Target narrowing stays a plain list.** A Target has one provider, so `spec.overrides.<agent>.tools.builtin` is a list in that provider's names and must be a subset of the agent's list for it. An empty list removes them all, as today. For the same reason, `spec.overrides.<agent>.permissions.ask` takes `mcp` and a plain `builtin` list.
 - **Digests.** `resolve.Definition` keeps the whole map, every provider's list, the same way it keeps every provider's passthrough fields. So an agent still has one digest in every target, and adding or changing one provider's list changes the agent's digest everywhere, which apply then rolls out. `Tools.Builtin` changes type and `Permissions.Ask` changes shape, so `resolve.Format` is bumped and every digest changes once. ADR 0008 records the new format.
 - **Providers stop translating.** The mappings in each provider (`builtinTools`) and gitagent's fallback from `glob` and `grep` to `shell` are removed. A provider still adds what its host needs for other fields, such as Claude Code's `Skill` tool when the agent has skills, and gitagent still turns on `skill` and `todo` for every run.
 - **Migration.** A breaking change, like ADR 0022. A document that uses a plain list for `tools.builtin` or `permissions.ask` fails to load. The error lists, for every provider, the names today's mapping gives, ready to paste in.
@@ -105,4 +105,10 @@ spec:
 - [ADR 0004](0004-resource-model.md): the resource model and its shared `tools.builtin` vocabulary, which this replaces.
 - [ADR 0008](0008-agent-identity.md): digests, and why provider fields are hashed for every provider.
 - [ADR 0006](0006-providers-and-placements.md): providers and placements.
+- Accepted 2026-12-01, with its implementation. What it settled:
+  - The lists live in `internal/providers/tools`, a package of their own, because `validate` can't import the providers: their tests import `validate`. A test checks that every provider in the build has a list.
+  - Claude Code's list is `BUILTIN_TOOL_NAMES` from the SDK version the provider pins, so it follows that version. Managed Agents' list is the toolset's tool config types. gitagent's is the tools it gates plus the two always on.
+  - The warning for a missing list fires only when the agent lists tools for some other provider. An agent with only MCP tools would otherwise warn on every target.
+  - An unknown name that differs from a known one only in case suggests it ("did you mean Bash?").
+  - The definition format became `solaria.sh/definition/v2` (ADR 0008).
 - Grilled 2026-12-01: tools keyed by provider in `tools.builtin`, no tools and a plan warning without a list, an unknown name fails, a hard migration error, `permissions.ask` split into `mcp` and `builtin`, and target narrowing as a plain list. Keeping the whole map in the digest follows from ADR 0008's rule that an agent has one digest everywhere.

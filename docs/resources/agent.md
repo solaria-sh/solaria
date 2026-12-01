@@ -24,13 +24,15 @@ The same rules are in the [JSON Schema](../../schemas/v1alpha1/), which `solaria
 | `spec.model.fallback` | list of strings |  | Fallback models, tried in order on hosts that support fallback. Each matches `^[a-z][a-z0-9-]*:[^ ]+$`. |
 | `spec.model.effort` | `low` or `medium` or `high` or `xhigh` or `max` |  | How much reasoning the model should spend. Providers map it to the closest setting their host has. |
 | `spec.tools` | object |  | Tools the agent may use. |
-| `spec.tools.builtin` | list of `shell` or `read` or `write` or `edit` or `glob` or `grep` or `web_fetch` or `web_search` |  | Builtin tools, by Solaria's host-neutral names. Providers map them to their host's own tools. There's no list tool: glob lists a directory, with a pattern such as src/*. Where a host has no glob, as on gitagent, the agent lists through shell. |
+| `spec.tools.builtin` | map of list of strings |  | Built-in tools, by provider, in each host's own names, such as claude-agent-sdk: [Bash, Read] and managed-agents: [bash, read]. Each provider's page lists its host's tools, and a name the host doesn't have fails validation. In a target whose provider has no list here, the agent gets no built-in tools, and plan warns; [] gives none without the warning (ADR 0023). |
 | `spec.tools.mcp` | list of objects |  | MCP servers the agent uses, by reference to McpServer resources. |
 | `spec.tools.mcp[].ref` | string | yes | Name of an McpServer resource. |
 | `spec.tools.mcp[].allowTools` | list of strings |  | The server's tools this agent may call. When omitted, every tool the server offers is allowed. At least 1. |
 | `spec.skills` | list of strings |  | Paths to Agent Skills folders, relative to this file. Each folder holds a SKILL.md. |
 | `spec.permissions` | object |  | Narrows how the agent may use its tools. |
-| `spec.permissions.ask` | list of strings |  | Tools that need a person's approval before each call: a builtin name, or server/tool for an MCP tool. On hosts without approvals in unattended runs, these tools are denied, and plan says so. |
+| `spec.permissions.ask` | object |  | Tools that need a person's approval before each call. On hosts without approvals in unattended runs, these tools are denied, and plan says so. |
+| `spec.permissions.ask.mcp` | list of strings |  | MCP tools, as server/tool, out of spec.tools.mcp. |
+| `spec.permissions.ask.builtin` | map of list of strings |  | Built-in tools, by provider, in each host's own names. Each list is a subset of that provider's spec.tools.builtin. |
 | `spec.limits` | object |  | Bounds each run of the agent. |
 | `spec.limits.maxTurns` | integer |  | Most model calls in one run. |
 | `spec.limits.timeout` | string |  | Longest a run may take, as a duration such as 30m or 1h30m. Matches `^([0-9]+(h\|m\|s))+$`. |

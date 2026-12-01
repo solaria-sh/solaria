@@ -5,7 +5,7 @@ cp $EXAMPLES/hello/instructions.md docker
 cd docker
 exec solaria plan -t sdk-docker
 stdout '^Target sdk-docker \(claude-agent-sdk/docker\)$'
-stdout 'resolvedDigest: sha256:08ffaed7b158'
+stdout 'resolvedDigest: sha256:79417a7cfe20'
 stdout 'note: builds solaria/sdk-docker/hello:[0-9a-f]{12} for linux/amd64 with @anthropic-ai/claude-agent-sdk@0\.3\.319; the first build installs the sandbox base and the SDK, which takes several minutes'
 ! stderr 'error|managed settings'
 cd ..
@@ -19,7 +19,7 @@ cd hello
 exec solaria plan -t local-sdk
 stdout '^Target local-sdk \(claude-agent-sdk/process\)$'
 stdout '^  \+ Agent/hello$'
-stdout 'resolvedDigest: sha256:08ffaed7b158'
+stdout 'resolvedDigest: sha256:79417a7cfe20'
 stdout 'note: writes a bundle to \.solaria/claude-agent-sdk/local-sdk/hello/[0-9a-f]{12} and installs @anthropic-ai/claude-agent-sdk@0\.3\.319 into it with npm, which needs network access'
 ! stderr 'error'
 
@@ -40,7 +40,7 @@ spec:
   description: Says hello
   instructions: [instructions.md]
   model: {preferred: anthropic:claude-haiku-5-5}
-  tools: {builtin: [read]}
+  tools: {builtin: {claude-agent-sdk: [Read], gitagent: [read_file, image_read], managed-agents: [read], stub: [read]}}
   limits: {maxTurns: 5}
 ---
 apiVersion: solaria.sh/v1alpha1
@@ -66,7 +66,7 @@ metadata: {name: hello}
 spec:
   instructions: [instructions.md]
   model: {preferred: openai:gpt-6-astra}
-  tools: {builtin: [read]}
+  tools: {builtin: {claude-agent-sdk: [Read], gitagent: [read_file, image_read], managed-agents: [read], stub: [read]}}
 ---
 apiVersion: solaria.sh/v1alpha1
 kind: Target

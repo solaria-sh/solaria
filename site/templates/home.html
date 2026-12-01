@@ -29,7 +29,7 @@
     <div class="wrap orbit-grid">
       <div class="orbit-copy">
         <h2 id="orbit-h" class="display">The card stays put. Targets decide where it runs.</h2>
-        <p><code>reviewer</code> is one card: instructions, model, tools, skills and limits. It names no host. Three targets place it in a local container, on Managed Agents with tools on your machine, and fully in Anthropic's cloud.</p>
+        <p><code>reviewer</code> is one card: instructions, model, tools, skills and limits. It doesn't say where it runs; its built-in tools are listed in each host's own names. Three targets place it in a local container, on Managed Agents with tools on your machine, and fully in Anthropic's cloud.</p>
         <p>Open a host to see what it changes. <code>local-gitagent</code> swaps the model for Haiku, so only its digest moves.</p>
 <pre class="card-yaml"><code><span class="k">kind:</span> Agent
 <span class="k">metadata:</span> {name: reviewer}
@@ -37,7 +37,9 @@
   <span class="k">description:</span> Reviews a change and flags risky edits
   <span class="k">model:</span> {preferred: anthropic:claude-sonnet-5-5}
   <span class="k">tools:</span>
-    <span class="k">builtin:</span> [shell, read]
+    <span class="k">builtin:</span>
+      <span class="k">gitagent:</span> [exec, write_stdin, read_file]
+      <span class="k">managed-agents:</span> [bash, read]
     <span class="k">mcp:</span> [{ref: deepwiki}]
   <span class="k">skills:</span> [skills/review-rubric]</code></pre>
       </div>

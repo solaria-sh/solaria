@@ -46,16 +46,17 @@ What the digest input includes and excludes:
 - **Secrets:** only their reference names, never their values.
 - **Excluded:** the provider and placement, so the digest identifies the agent independently of the host.
 
-**Digest input format `solaria.sh/definition/v1`** (implemented in `internal/resolve`). The format name is part of the input, so a new format gives new digests on purpose. Normalization rules:
+**Digest input format `solaria.sh/definition/v2`** (implemented in `internal/resolve`; `v1` until ADR 0023). The format name is part of the input, so a new format gives new digests on purpose. Normalization rules:
 
 - **Left out:** the agent's name, labels and annotations (the logical ID covers who it is), the environment's sandbox, secrets and telemetry, and secret values.
 - **Instructions:** file contents in the listed order. File names don't count, so renaming a file keeps the digest.
 - **Skills:** keyed by skill name. Each holds a map of file path (forward slashes) to SHA-256. Hidden files and folders are skipped, and so are file modes.
 - **Line endings:** CRLF becomes LF in instruction and skill files that contain no NUL byte, so Windows and Unix checkouts agree.
 - **Order:**
-  - sorted where order carries no meaning: `tools.builtin`, `allowTools`, `permissions.ask`;
+  - sorted where order carries no meaning: each provider's list in `tools.builtin` and `permissions.ask.builtin`, `permissions.ask.mcp`, `allowTools`;
   - kept where it does: instructions, `model.fallback`.
 - **MCP servers:** the referenced McpServer spec, keyed by name.
+- **Built-in tools:** `tools.builtin` and `permissions.ask.builtin` keyed by provider, with every provider's list, not only the target's (ADR 0023), so an agent has one digest in every target. A provider with an empty list (`[]`) and a provider with no list are different values.
 - **Values:** `limits.timeout` is normalized (`90m` and `1h30m` are equal). Empty lists encode as `[]`.
 - **Vaults:** each referenced Vault keyed by name, its credentials sorted by name, each with its secret's name and its target. Never a value.
 - **Output:** `{"schema": ...}`, the parsed output schema (ADR 0019). Inline, JSON and YAML schemas give the same value; the file's name doesn't count.
@@ -141,3 +142,4 @@ The golden files pin the digests themselves, so an accidental format change fail
 - Revised for ADR 0016: fields added later are left out when empty, and vaults join the input.
 - Revised for ADR 0017: a read-only workspace, the agent's repositories with their access, and a credential's git host join the input.
 - Revised for ADR 0022: the agent's repositories and a credential's git host leave the input. Both were omitted when empty, so the format keeps its name.
+- Revised for ADR 0023: `tools.builtin` becomes a map from provider to that host's tool names, and `permissions.ask` an object of `mcp` and `builtin`. Both change what an existing field holds, so the format becomes `solaria.sh/definition/v2`, and every digest changes once.

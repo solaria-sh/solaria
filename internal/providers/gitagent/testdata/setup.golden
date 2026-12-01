@@ -53,7 +53,7 @@ WORKDIR /workspace
 COPY --chmod=755 setup.sh /usr/local/bin/solaria-setup
 ENTRYPOINT ["/usr/local/bin/solaria-setup","gitagent","--allowed-tools","image_read,read_file,skill,todo,write_file"]
 === home/.gitagent/gitagent.yaml
-# Rendered by Solaria from Agent/helper (sha256:569e5852b8bb01b017ce4a9dde97b742ab6c1d6d44fd2524f75ec37b40dde85f).
+# Rendered by Solaria from Agent/helper (sha256:cfbbd588bf15c20de8f8f27a9f9cc8f30151e81191687f3f60def98823ba750e).
 # Change the card and run solaria apply instead of editing this file.
 model: anthropic:claude-haiku-5-5
 fallback_models: []
@@ -86,9 +86,9 @@ env -i "PATH=$PATH" "HOME=$HOME" 'NOTE=it'\''s ready' sh -e -c 'echo "$NOTE" > n
 unset PRODUCT_TOKEN
 exec "$@"
 === image
-solaria/dev/helper:569e5852b8bb
+solaria/dev/helper:cfbbd588bf15
 === run
-docker run --rm --platform linux/amd64 --memory 8g --volume "$PWD":/workspace --env PRODUCT_TOKEN --env ANTHROPIC_API_KEY --env SOLARIA_LOGICAL_ID=Agent/helper --env SOLARIA_RESOLVED_DIGEST=sha256:569e5852b8bb01b017ce4a9dde97b742ab6c1d6d44fd2524f75ec37b40dde85f --env SOLARIA_SPEC_DIGEST=sha256:569e5852b8bb01b017ce4a9dde97b742ab6c1d6d44fd2524f75ec37b40dde85f --env SOLARIA_TARGET=dev solaria/dev/helper:569e5852b8bb
+docker run --rm --platform linux/amd64 --memory 8g --volume "$PWD":/workspace --env PRODUCT_TOKEN --env ANTHROPIC_API_KEY --env SOLARIA_LOGICAL_ID=Agent/helper --env SOLARIA_RESOLVED_DIGEST=sha256:cfbbd588bf15c20de8f8f27a9f9cc8f30151e81191687f3f60def98823ba750e --env SOLARIA_SPEC_DIGEST=sha256:cfbbd588bf15c20de8f8f27a9f9cc8f30151e81191687f3f60def98823ba750e --env SOLARIA_TARGET=dev solaria/dev/helper:cfbbd588bf15
 === invocation
 {
   "argv": [
@@ -108,12 +108,12 @@ docker run --rm --platform linux/amd64 --memory 8g --volume "$PWD":/workspace --
     "--env",
     "SOLARIA_LOGICAL_ID=Agent/helper",
     "--env",
-    "SOLARIA_RESOLVED_DIGEST=sha256:569e5852b8bb01b017ce4a9dde97b742ab6c1d6d44fd2524f75ec37b40dde85f",
+    "SOLARIA_RESOLVED_DIGEST=sha256:cfbbd588bf15c20de8f8f27a9f9cc8f30151e81191687f3f60def98823ba750e",
     "--env",
-    "SOLARIA_SPEC_DIGEST=sha256:569e5852b8bb01b017ce4a9dde97b742ab6c1d6d44fd2524f75ec37b40dde85f",
+    "SOLARIA_SPEC_DIGEST=sha256:cfbbd588bf15c20de8f8f27a9f9cc8f30151e81191687f3f60def98823ba750e",
     "--env",
     "SOLARIA_TARGET=dev",
-    "solaria/dev/helper:569e5852b8bb"
+    "solaria/dev/helper:cfbbd588bf15"
   ],
   "workspace": "mount",
   "workspaceAccess": "read-write",
@@ -129,8 +129,8 @@ docker run --rm --platform linux/amd64 --memory 8g --volume "$PWD":/workspace --
 === labels
 sh.solaria.gitagent-commit=f4a309cd600b877177c17ac789e83bd7355d0383
 sh.solaria.logical-id=Agent/helper
-sh.solaria.resolved-digest=sha256:569e5852b8bb01b017ce4a9dde97b742ab6c1d6d44fd2524f75ec37b40dde85f
-sh.solaria.spec-digest=sha256:569e5852b8bb01b017ce4a9dde97b742ab6c1d6d44fd2524f75ec37b40dde85f
+sh.solaria.resolved-digest=sha256:cfbbd588bf15c20de8f8f27a9f9cc8f30151e81191687f3f60def98823ba750e
+sh.solaria.spec-digest=sha256:cfbbd588bf15c20de8f8f27a9f9cc8f30151e81191687f3f60def98823ba750e
 sh.solaria.target=dev
 === diagnostics
 warning: Agent/helper on gitagent/docker: the sandbox's network is limited, but docker doesn't enforce host lists yet: the container can reach any host

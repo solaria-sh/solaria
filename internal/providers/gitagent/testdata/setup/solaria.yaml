@@ -7,7 +7,7 @@ metadata: {name: helper}
 spec:
   instructions: [role.md]
   model: {preferred: anthropic:claude-haiku-5-5}
-  tools: {builtin: [read, write]}
+  tools: {builtin: {gitagent: [read_file, image_read, write_file]}}
 ---
 apiVersion: solaria.sh/v1alpha1
 kind: Environment

@@ -284,6 +284,9 @@ func loadDocument(sch *compiled, path string, doc *yaml.Node) (*Resource, diag.L
 	if d := removed(path, root, kv); d != nil {
 		return nil, diag.List{*d}
 	}
+	if d := oldToolShapes(path, root, kv); d != nil {
+		return nil, diag.List{*d}
+	}
 	if kv.Kind != yaml.ScalarNode || !slices.Contains(v1alpha1.Kinds, kv.Value) {
 		return nil, diag.List{diag.Errorf(path, pos(kv),
 			"unknown kind %q; %s has %s", kv.Value, v1alpha1.APIVersion, strings.Join(v1alpha1.Kinds, ", "))}

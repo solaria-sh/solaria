@@ -86,8 +86,8 @@ ENTRYPOINT ["node","/opt/solaria/agent/launch.mjs"]
     "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
     "ENABLE_CLAUDEAI_MCP_SERVERS": "false",
     "SOLARIA_LOGICAL_ID": "Agent/reviewer",
-    "SOLARIA_RESOLVED_DIGEST": "sha256:c365f2643d424bb4f869e248b22cb093ae71b4025607c743a59c7d166b2f7b63",
-    "SOLARIA_SPEC_DIGEST": "sha256:9f5fb78bb8b78d729eb27da56541a616b5e15c76ccf184c06be2594b54149d52",
+    "SOLARIA_RESOLVED_DIGEST": "sha256:f30ef471930472820db01a5bf7603be93df28aa495415a09c5247ceca98991eb",
+    "SOLARIA_SPEC_DIGEST": "sha256:afc34bb669847735edc76f1df2d677484ab68c3d45501fc7ebd59373dbf311ae",
     "SOLARIA_TARGET": "docker-read-only"
   },
   "scratch": {
@@ -116,7 +116,7 @@ ENTRYPOINT ["node","/opt/solaria/agent/launch.mjs"]
   "agent": {
     "logicalId": "Agent/reviewer",
     "target": "docker-read-only",
-    "resolvedDigest": "sha256:c365f2643d424bb4f869e248b22cb093ae71b4025607c743a59c7d166b2f7b63"
+    "resolvedDigest": "sha256:f30ef471930472820db01a5bf7603be93df28aa495415a09c5247ceca98991eb"
   },
   "sdk": {
     "runtime": "node",
@@ -138,6 +138,7 @@ ENTRYPOINT ["node","/opt/solaria/agent/launch.mjs"]
       "Edit",
       "Grep",
       "Read",
+      "TodoWrite",
       "Skill"
     ],
     "allowedTools": [
@@ -145,6 +146,7 @@ ENTRYPOINT ["node","/opt/solaria/agent/launch.mjs"]
       "Grep",
       "Read",
       "Skill",
+      "TodoWrite",
       "mcp__docs__*",
       "mcp__github__get_pull_request"
     ],
@@ -252,9 +254,9 @@ You review pull requests.
 
 Never push.
 === image
-solaria/docker-read-only/reviewer:725c3bd9c184 for linux/amd64
+solaria/docker-read-only/reviewer:f89483c8a1f7 for linux/amd64
 === run
-docker run --rm -i --platform linux/amd64 --memory 8g --volume $ROOT/product:/workspace:ro --env DOCS_TOKEN --env GITHUB_TOKEN --env ANTHROPIC_API_KEY solaria/docker-read-only/reviewer:725c3bd9c184
+docker run --rm -i --platform linux/amd64 --memory 8g --volume $ROOT/product:/workspace:ro --env DOCS_TOKEN --env GITHUB_TOKEN --env ANTHROPIC_API_KEY solaria/docker-read-only/reviewer:f89483c8a1f7
 === invocation
 {
   "argv": [
@@ -274,7 +276,7 @@ docker run --rm -i --platform linux/amd64 --memory 8g --volume $ROOT/product:/wo
     "GITHUB_TOKEN",
     "--env",
     "ANTHROPIC_API_KEY",
-    "solaria/docker-read-only/reviewer:725c3bd9c184"
+    "solaria/docker-read-only/reviewer:f89483c8a1f7"
   ],
   "workspace": "path",
   "workspacePath": "$ROOT/product",
@@ -293,10 +295,10 @@ docker run --rm -i --platform linux/amd64 --memory 8g --volume $ROOT/product:/wo
 === labels
 org.opencontainers.image.description=Reviews pull requests.
 sh.solaria.logical-id=Agent/reviewer
-sh.solaria.resolved-digest=sha256:c365f2643d424bb4f869e248b22cb093ae71b4025607c743a59c7d166b2f7b63
+sh.solaria.resolved-digest=sha256:f30ef471930472820db01a5bf7603be93df28aa495415a09c5247ceca98991eb
 sh.solaria.sdk-runtime=node
 sh.solaria.sdk-version=0.3.319
-sh.solaria.spec-digest=sha256:9f5fb78bb8b78d729eb27da56541a616b5e15c76ccf184c06be2594b54149d52
+sh.solaria.spec-digest=sha256:afc34bb669847735edc76f1df2d677484ab68c3d45501fc7ebd59373dbf311ae
 sh.solaria.target=docker-read-only
 === secrets
 DOCS_TOKEN,GITHUB_TOKEN

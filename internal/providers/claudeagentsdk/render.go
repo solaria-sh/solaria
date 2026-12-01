@@ -388,18 +388,6 @@ func (r *renderer) settings() {
 // versionPattern is an exact version, as npm and pip both write it.
 var versionPattern = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+([-.+]?[0-9A-Za-z][0-9A-Za-z.+-]*)?$`)
 
-// builtinTools maps Solaria's built-in tools to Claude Code's.
-var builtinTools = map[string]string{
-	"shell":      "Bash",
-	"read":       "Read",
-	"write":      "Write",
-	"edit":       "Edit",
-	"glob":       "Glob",
-	"grep":       "Grep",
-	"web_fetch":  "WebFetch",
-	"web_search": "WebSearch",
-}
-
 // options maps the definition to the SDK's options.
 //
 // tools is the exact list of built-in tools the agent sees. allowedTools
@@ -447,22 +435,25 @@ func (r *renderer) options() sdkOptions {
 		// works in its workspace, so ./** is the workspace.
 		o.DisallowedTools = append(o.DisallowedTools, "Edit(./**)")
 	}
+	// The card names Claude Code's own tools (ADR 0023); validate checked
+	// them against BuiltinTools.
 	asked := map[string]bool{}
-	for _, t := range d.Permissions.Ask {
-		if server, tool, ok := strings.Cut(t, "/"); ok {
-			asked[mcpTool(server, tool)] = true
-			o.DisallowedTools = append(o.DisallowedTools, mcpTool(server, tool))
-		} else if name, ok := builtinTools[t]; ok {
-			asked[name] = true
-			o.DisallowedTools = append(o.DisallowedTools, name)
-		}
+	for _, t := range d.Permissions.Ask.MCP {
+		server, tool, _ := strings.Cut(t, "/")
+		asked[mcpTool(server, tool)] = true
+		o.DisallowedTools = append(o.DisallowedTools, mcpTool(server, tool))
 	}
-	for _, t := range d.Tools.Builtin {
-		if name, ok := builtinTools[t]; ok && !asked[name] {
+	for _, name := range d.Permissions.Ask.Builtin[Name] {
+		asked[name] = true
+		o.DisallowedTools = append(o.DisallowedTools, name)
+	}
+	builtin, _ := d.Tools.BuiltinFor(Name)
+	for _, name := range builtin {
+		if !asked[name] {
 			o.Tools = append(o.Tools, name)
 		}
 	}
-	if len(d.Skills) > 0 {
+	if len(d.Skills) > 0 && !slices.Contains(o.Tools, "Skill") {
 		o.Tools = append(o.Tools, "Skill")
 		for _, name := range slices.Sorted(maps.Keys(d.Skills)) {
 			o.Skills = append(o.Skills, r.a.Name+":"+name)

@@ -9,7 +9,7 @@ import (
 // new Format (ADR 0008). The one exception is a new field that is omitted
 // when empty, such as Vaults or Output: agents that don't use it keep their
 // digests.
-const Format = "solaria.sh/definition/v1"
+const Format = "solaria.sh/definition/v2"
 
 // Definition is everything that makes up an agent's behavior, normalized so
 // that equal agents produce equal JSON. It is the digest input, and what
@@ -86,8 +86,10 @@ type Model struct {
 
 // Tools are the tools the agent may use.
 type Tools struct {
-	// Builtin tool names, sorted.
-	Builtin []string `json:"builtin"`
+	// Builtin tools by provider, each list in the host's own names, sorted
+	// (ADR 0023). Every provider's list is kept, like Providers, so an agent
+	// has the same digest in every target.
+	Builtin map[string][]string `json:"builtin"`
 	// MCP servers by McpServer name.
 	MCP map[string]MCPServer `json:"mcp"`
 }
@@ -108,8 +110,23 @@ type Skill struct {
 
 // Permissions narrow tool use.
 type Permissions struct {
-	// Ask lists tools needing approval, sorted.
-	Ask []string `json:"ask"`
+	// Ask lists tools needing approval.
+	Ask Ask `json:"ask"`
+}
+
+// Ask lists tools needing approval, split like Tools.
+type Ask struct {
+	// MCP tools as server/tool, sorted.
+	MCP []string `json:"mcp"`
+	// Builtin tools by provider, each list sorted.
+	Builtin map[string][]string `json:"builtin"`
+}
+
+// BuiltinFor returns the agent's built-in tools on one provider's host,
+// and whether the agent has a list for it.
+func (t Tools) BuiltinFor(provider string) ([]string, bool) {
+	tools, ok := t.Builtin[provider]
+	return tools, ok
 }
 
 // Limits bound each run.
