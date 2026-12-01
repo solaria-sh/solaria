@@ -4,6 +4,25 @@ All notable changes to this project are documented here. The project uses [Seman
 
 After 0.1.0, [release-please](https://github.com/googleapis/release-please) writes this file from the Conventional Commit messages on `main`: `feat` under Added, `fix` under Fixed, `perf` and `revert` under Changed, breaking changes first. Don't edit it by hand; see [Releasing](CONTRIBUTING.md#releasing) for how to change an entry. 0.1.0 was written by hand in the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
+## [0.20.0](https://github.com/solaria-sh/solaria/compare/v0.19.0...v0.20.0) (2026-12-01)
+
+
+### ⚠ BREAKING CHANGES
+
+* a plain list in spec.tools.builtin or spec.permissions.ask (and in a target override's permissions.ask) fails to load. The error gives the names to write for each provider. Every digest changes once.
+* Agent spec.repositories, Target spec.inputs.repositories and the Vault credential target for.gitHost are removed, along with Managed Agents' github_repository listing in status. Documents that use them fail to load with the setup step that replaces them. The worker's config moves from /etc/solaria/mcp.json to /etc/solaria/worker.json.
+
+### Added
+
+* add limits.maxTokens and limits.maxBudgetUsd ([#62](https://github.com/solaria-sh/solaria/issues/62)) ([52fd0e6](https://github.com/solaria-sh/solaria/commit/52fd0e660b9d1f5713394e0ebba3fff6ac179db2))
+* replace repositories with Environment setup steps ([#66](https://github.com/solaria-sh/solaria/issues/66)) ([76ed12d](https://github.com/solaria-sh/solaria/commit/76ed12db116fbacb5fa1cbd15917b2d858b26896))
+* use each host's own built-in tool names, per provider (ADR 0023) ([#72](https://github.com/solaria-sh/solaria/issues/72)) ([07368fc](https://github.com/solaria-sh/solaria/commit/07368fcc1fa3c4f5c29fdf87fe7d13c4717804b5))
+
+
+### Fixed
+
+* **managed-agents:** keep MCP server secrets out of the worker's bash ([#64](https://github.com/solaria-sh/solaria/issues/64)) ([237d76b](https://github.com/solaria-sh/solaria/commit/237d76b5fee2d7e06fe53917aa82a77fee66f320))
+
 ## [0.19.0](https://github.com/solaria-sh/solaria/compare/v0.18.0...v0.19.0) (2026-11-26)
 
 
