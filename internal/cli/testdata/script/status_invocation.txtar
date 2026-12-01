@@ -9,7 +9,7 @@ cp local-gitagent.json .solaria/state/local-gitagent.json
 # Without -a, the table alone.
 exec solaria status
 stdout '^Target local-gitagent \(state serial 4\)$'
-stdout '^  Agent/hello +claude-agent-sdk/process +\.solaria/claude-agent-sdk/local-sdk/hello +3f9c1a0d2b7e +sha256:08ffaed7b158 +2026-11-01 10:00 +up to date$'
+stdout '^  Agent/hello +claude-agent-sdk/process +\.solaria/claude-agent-sdk/local-sdk/hello +3f9c1a0d2b7e +sha256:79417a7cfe20 +2026-11-01 10:00 +up to date$'
 ! stdout 'run:'
 
 exec solaria status -t local-sdk -a hello
@@ -21,7 +21,7 @@ cmp stdout status-sdk.json
 # still has its run command.
 exec solaria status -t local-gitagent -a hello
 ! stdout 'runtime:'
-stdout '^  run: docker run --rm --platform linux/amd64 --memory 8g --volume "\$PWD":/workspace --env ANTHROPIC_API_KEY solaria/local-gitagent/hello:08ffaed7b158$'
+stdout '^  run: docker run --rm --platform linux/amd64 --memory 8g --volume "\$PWD":/workspace --env ANTHROPIC_API_KEY solaria/local-gitagent/hello:79417a7cfe20$'
 stdout '^  Applied before Solaria recorded what the command needs; apply again to see it.$'
 
 # An agent the configuration selects but nothing applied yet.
@@ -32,7 +32,7 @@ stdout '^  Not applied; run solaria apply -t ma-cloud first.$'
 -- status-sdk.txt --
 Target local-sdk (state serial 2)
   OBJECT       PROVIDER                  HOST ID                                    VERSION       DIGEST               APPLIED           CONFIGURATION
-  Agent/hello  claude-agent-sdk/process  .solaria/claude-agent-sdk/local-sdk/hello  3f9c1a0d2b7e  sha256:08ffaed7b158  2026-11-01 10:00  up to date
+  Agent/hello  claude-agent-sdk/process  .solaria/claude-agent-sdk/local-sdk/hello  3f9c1a0d2b7e  sha256:79417a7cfe20  2026-11-01 10:00  up to date
 
   runtime: @anthropic-ai/claude-agent-sdk@0.3.319
   run: node '/work/my project/.solaria/claude-agent-sdk/local-sdk/hello/3f9c1a0d2b7e/launch.mjs'
@@ -56,8 +56,8 @@ Target local-sdk (state serial 2)
           "hostId": ".solaria/claude-agent-sdk/local-sdk/hello",
           "version": "3f9c1a0d2b7e",
           "runtime": "@anthropic-ai/claude-agent-sdk@0.3.319",
-          "specDigest": "sha256:08ffaed7b158236f52eb743bb34362fe8fc394e6c9399cf06e771fb2d26ffe2f",
-          "resolvedDigest": "sha256:08ffaed7b158236f52eb743bb34362fe8fc394e6c9399cf06e771fb2d26ffe2f",
+          "specDigest": "sha256:79417a7cfe2082066fa51f5fe2b622c7d89e7279812adefea7722ffd9a5edf8f",
+          "resolvedDigest": "sha256:79417a7cfe2082066fa51f5fe2b622c7d89e7279812adefea7722ffd9a5edf8f",
           "appliedAt": "2026-11-01T10:00:00Z",
           "configuration": "upToDate",
           "run": "node '/work/my project/.solaria/claude-agent-sdk/local-sdk/hello/3f9c1a0d2b7e/launch.mjs'",
@@ -94,8 +94,8 @@ Target local-sdk (state serial 2)
       "provider": "claude-agent-sdk",
       "providerVersion": "0.4.0",
       "placement": "process",
-      "specDigest": "sha256:08ffaed7b158236f52eb743bb34362fe8fc394e6c9399cf06e771fb2d26ffe2f",
-      "resolvedDigest": "sha256:08ffaed7b158236f52eb743bb34362fe8fc394e6c9399cf06e771fb2d26ffe2f",
+      "specDigest": "sha256:79417a7cfe2082066fa51f5fe2b622c7d89e7279812adefea7722ffd9a5edf8f",
+      "resolvedDigest": "sha256:79417a7cfe2082066fa51f5fe2b622c7d89e7279812adefea7722ffd9a5edf8f",
       "binding": {
         "hostId": ".solaria/claude-agent-sdk/local-sdk/hello",
         "version": "3f9c1a0d2b7e",
@@ -130,13 +130,13 @@ Target local-sdk (state serial 2)
       "provider": "gitagent",
       "providerVersion": "0.3.0",
       "placement": "docker",
-      "specDigest": "sha256:08ffaed7b158236f52eb743bb34362fe8fc394e6c9399cf06e771fb2d26ffe2f",
-      "resolvedDigest": "sha256:08ffaed7b158236f52eb743bb34362fe8fc394e6c9399cf06e771fb2d26ffe2f",
+      "specDigest": "sha256:79417a7cfe2082066fa51f5fe2b622c7d89e7279812adefea7722ffd9a5edf8f",
+      "resolvedDigest": "sha256:79417a7cfe2082066fa51f5fe2b622c7d89e7279812adefea7722ffd9a5edf8f",
       "binding": {
         "hostId": "solaria/local-gitagent/hello",
         "version": "1a2b3c4d5e6f",
         "outputs": {
-          "run": "docker run --rm --platform linux/amd64 --memory 8g --volume \"$PWD\":/workspace --env ANTHROPIC_API_KEY solaria/local-gitagent/hello:08ffaed7b158"
+          "run": "docker run --rm --platform linux/amd64 --memory 8g --volume \"$PWD\":/workspace --env ANTHROPIC_API_KEY solaria/local-gitagent/hello:79417a7cfe20"
         }
       },
       "definition": {},

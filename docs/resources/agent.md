@@ -24,13 +24,15 @@ The same rules are in the [JSON Schema](../../schemas/v1alpha1/), which `solaria
 | `spec.model.fallback` | list of strings |  | Fallback models, tried in order on hosts that support fallback. Each matches `^[a-z][a-z0-9-]*:[^ ]+$`. |
 | `spec.model.effort` | `low` or `medium` or `high` or `xhigh` or `max` |  | How much reasoning the model should spend. Providers map it to the closest setting their host has. |
 | `spec.tools` | object |  | Tools the agent may use. |
-| `spec.tools.builtin` | list of `shell` or `read` or `write` or `edit` or `glob` or `grep` or `web_fetch` or `web_search` |  | Builtin tools, by Solaria's host-neutral names. Providers map them to their host's own tools. |
+| `spec.tools.builtin` | map of list of strings |  | Built-in tools, by provider, in each host's own names, such as claude-agent-sdk: [Bash, Read] and managed-agents: [bash, read]. Each provider's page lists its host's tools, and a name the host doesn't have fails validation. In a target whose provider has no list here, the agent gets no built-in tools, and plan warns; [] gives none without the warning (ADR 0023). |
 | `spec.tools.mcp` | list of objects |  | MCP servers the agent uses, by reference to McpServer resources. |
 | `spec.tools.mcp[].ref` | string | yes | Name of an McpServer resource. |
 | `spec.tools.mcp[].allowTools` | list of strings |  | The server's tools this agent may call. When omitted, every tool the server offers is allowed. At least 1. |
 | `spec.skills` | list of strings |  | Paths to Agent Skills folders, relative to this file. Each folder holds a SKILL.md. |
 | `spec.permissions` | object |  | Narrows how the agent may use its tools. |
-| `spec.permissions.ask` | list of strings |  | Tools that need a person's approval before each call: a builtin name, or server/tool for an MCP tool. On hosts without approvals in unattended runs, these tools are denied, and plan says so. |
+| `spec.permissions.ask` | object |  | Tools that need a person's approval before each call. On hosts without approvals in unattended runs, these tools are denied, and plan says so. |
+| `spec.permissions.ask.mcp` | list of strings |  | MCP tools, as server/tool, out of spec.tools.mcp. |
+| `spec.permissions.ask.builtin` | map of list of strings |  | Built-in tools, by provider, in each host's own names. Each list is a subset of that provider's spec.tools.builtin. |
 | `spec.limits` | object |  | Bounds each run of the agent. |
 | `spec.limits.maxTurns` | integer |  | Most model calls in one run. |
 | `spec.limits.timeout` | string |  | Longest a run may take, as a duration such as 30m or 1h30m. Matches `^([0-9]+(h\|m\|s))+$`. |
@@ -42,7 +44,4 @@ The same rules are in the [JSON Schema](../../schemas/v1alpha1/), which `solaria
 | `spec.vaults[].ref` | string | yes | Name of a Vault resource. |
 | `spec.workspace` | object |  | The folder the agent works on, and whether it may change it. Each target says which folder, in spec.inputs.workspace. |
 | `spec.workspace.access` | `read-write` or `read-only` |  | read-write (the default) or read-only. A placement that can't keep the workspace read-only fails plan rather than ignore it. |
-| `spec.repositories` | list of objects |  | Git repositories the agent works on. Each target binds every name to a URL in spec.inputs.repositories, and the repository is cloned into repositories/<name> in the workspace before a run. |
-| `spec.repositories[].name` | string | yes | Name the target binds the repository under, and its folder in the workspace: repositories/<name>. Matches `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`. |
-| `spec.repositories[].access` | `read-write` or `read-only` | yes | read-only or read-write: whether the agent may change its clone. A placement that can't keep a clone read-only fails plan rather than ignore it. |
 | `spec.providers` | map of objects |  | Fields passed unchanged to one provider, keyed by provider name. Using them makes the agent less portable, and validate reports it. |

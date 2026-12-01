@@ -87,53 +87,53 @@ func InputPath(envDir, path string) string {
 	return filepath.Clean(p)
 }
 
-// BoundRepository is a repository an agent works on, with where the
-// target says it comes from (ADR 0017).
-type BoundRepository struct {
-	Name   string
-	Access v1alpha1.Access
-	URL    string
-	Ref    string
-	Depth  int
-	// SecretRef is the secret holding the token that authenticates the
-	// clone, from the bound Vault credential; "" for a public repository.
-	SecretRef string
+// SetupStep is a setup step of the agent's Environment, with the target's
+// values applied (ADR 0022).
+type SetupStep struct {
+	Name string
+	Run  string
+	// Env is the step's variables, in the order the step declares them,
+	// each with a Value or a SecretRef. A variable the step requires and
+	// the target doesn't set has neither: validate reports it.
+	Env []v1alpha1.KeyValue
 }
 
-// Repositories lists the agent's repositories, sorted by name, with their
-// bindings. A repository the target doesn't bind is left out:
-// validate reports it.
-func (a *Agent) Repositories() []BoundRepository {
-	var out []BoundRepository
-	for _, r := range a.Definition.Repositories {
-		var in v1alpha1.RepositoryInput
-		var ok bool
-		if a.Env.Inputs != nil {
-			in, ok = a.Env.Inputs.Repositories[r.Name]
+// Setup lists the setup steps of the agent's Environment, in order, with
+// the target's spec.inputs.setup.env replacing the steps' own values.
+func (a *Agent) Setup() []SetupStep {
+	if a.Sandbox == nil || len(a.Sandbox.Setup) == 0 {
+		return nil
+	}
+	values := map[string]v1alpha1.KeyValue{}
+	if a.Env != nil && a.Env.Inputs != nil && a.Env.Inputs.Setup != nil {
+		for _, kv := range a.Env.Inputs.Setup.Env {
+			values[kv.Name] = kv
 		}
-		if !ok {
-			continue
-		}
-		repo := BoundRepository{Name: r.Name, Access: r.Access, URL: in.URL, Ref: in.Ref, Depth: in.Depth}
-		if c := in.Credential; c != nil {
-			for _, cr := range a.Definition.Vaults[c.Vault].Credentials {
-				if cr.Name == c.Name {
-					repo.SecretRef = cr.SecretRef
-				}
+	}
+	out := make([]SetupStep, 0, len(a.Sandbox.Setup))
+	for _, st := range a.Sandbox.Setup {
+		step := SetupStep{Name: st.Name, Run: st.Run}
+		for _, v := range st.Env {
+			kv := v1alpha1.KeyValue(v)
+			if t, ok := values[v.Name]; ok {
+				kv = t
 			}
+			step.Env = append(step.Env, kv)
 		}
-		out = append(out, repo)
+		out = append(out, step)
 	}
 	return out
 }
 
-// CloneSecretRefs lists the secrets that authenticate the agent's clones,
-// sorted. The clone uses them before the run, which never gets them.
-func (a *Agent) CloneSecretRefs() []string {
+// SetupSecretRefs lists the secrets the agent's setup steps use, sorted.
+// Only the step that names one gets it, and the run never does.
+func (a *Agent) SetupSecretRefs() []string {
 	var out []string
-	for _, r := range a.Repositories() {
-		if r.SecretRef != "" {
-			out = append(out, r.SecretRef)
+	for _, st := range a.Setup() {
+		for _, kv := range st.Env {
+			if kv.SecretRef != "" {
+				out = append(out, kv.SecretRef)
+			}
 		}
 	}
 	slices.Sort(out)
@@ -169,9 +169,6 @@ func (a *Agent) SecretVars() map[string]string {
 	}
 	for _, v := range a.Definition.Vaults {
 		for _, c := range v.Credentials {
-			if c.GitHost != "" {
-				continue // it authenticates clones, before the run
-			}
 			name := c.SecretRef
 			if c.Env != "" {
 				name = c.Env
@@ -319,7 +316,7 @@ func agent(set *config.Set, r *config.Resource, env *v1alpha1.Target) (Agent, er
 	}
 	resolved := spec
 	if o, ok := env.Spec.Overrides[r.Name]; ok {
-		resolved, err = override(spec, o)
+		resolved, err = override(spec, o, env.Spec.Provider)
 		if err != nil {
 			return Agent{}, err
 		}
@@ -369,9 +366,9 @@ func definition(set *config.Set, r *config.Resource) (Definition, map[string]str
 			Fallback:  modelRefs(s.Model.Fallback),
 			Effort:    s.Model.Effort,
 		},
-		Tools:       Tools{Builtin: []string{}, MCP: map[string]MCPServer{}},
+		Tools:       Tools{Builtin: map[string][]string{}, MCP: map[string]MCPServer{}},
 		Skills:      map[string]Skill{},
-		Permissions: Permissions{Ask: []string{}},
+		Permissions: Permissions{Ask: Ask{MCP: []string{}, Builtin: map[string][]string{}}},
 		Providers:   map[string]ProviderFields{},
 	}
 
@@ -384,10 +381,7 @@ func definition(set *config.Set, r *config.Resource) (Definition, map[string]str
 	}
 
 	if t := s.Tools; t != nil {
-		for _, b := range t.Builtin {
-			d.Tools.Builtin = append(d.Tools.Builtin, string(b))
-		}
-		slices.Sort(d.Tools.Builtin)
+		d.Tools.Builtin = byProvider(t.Builtin)
 		for _, ref := range t.MCP {
 			srv := set.Lookup(v1alpha1.KindMcpServer, ref.Ref)
 			if srv == nil {
@@ -413,8 +407,8 @@ func definition(set *config.Set, r *config.Resource) (Definition, map[string]str
 		skillDirs[filepath.Base(folder)] = folder
 	}
 
-	if p := s.Permissions; p != nil {
-		d.Permissions.Ask = sorted(p.Ask)
+	if p := s.Permissions; p != nil && p.Ask != nil {
+		d.Permissions.Ask = Ask{MCP: sorted(p.Ask.MCP), Builtin: byProvider(p.Ask.Builtin)}
 	}
 	for _, ref := range s.Vaults {
 		v := set.Lookup(v1alpha1.KindVault, ref.Ref)
@@ -441,7 +435,6 @@ func definition(set *config.Set, r *config.Resource) (Definition, map[string]str
 		d.Output = &Output{Schema: schema}
 	}
 	d.Workspace = workspace(s.Workspace)
-	d.Repositories = repositories(s.Repositories)
 	for name, fields := range s.Providers {
 		d.Providers[name] = mergePatch(nil, fields).(map[string]any)
 	}
@@ -449,8 +442,9 @@ func definition(set *config.Set, r *config.Resource) (Definition, map[string]str
 }
 
 // override applies a target's override to a definition, returning a
-// new definition and leaving the original untouched.
-func override(d Definition, o v1alpha1.AgentOverride) (Definition, error) {
+// new definition and leaving the original untouched. provider is the
+// target's: its built-in tools are the ones an override names (ADR 0023).
+func override(d Definition, o v1alpha1.AgentOverride, provider string) (Definition, error) {
 	if m := o.Model; m != nil {
 		if m.Preferred != "" {
 			d.Model.Preferred = m.Preferred
@@ -463,21 +457,32 @@ func override(d Definition, o v1alpha1.AgentOverride) (Definition, error) {
 		}
 	}
 	if t := o.Tools; t != nil {
-		tools, err := narrowTools(d.Tools, t)
+		tools, err := narrowTools(d.Tools, t, provider)
 		if err != nil {
 			return Definition{}, err
 		}
 		d.Tools = tools
 	}
-	if p := o.Permissions; p != nil {
-		d.Permissions.Ask = slices.Compact(sorted(append(slices.Clone(d.Permissions.Ask), p.Ask...)))
+	if p := o.Permissions; p != nil && p.Ask != nil {
+		ask := Ask{MCP: slices.Compact(sorted(append(slices.Clone(d.Permissions.Ask.MCP), p.Ask.MCP...))), Builtin: maps.Clone(d.Permissions.Ask.Builtin)}
+		if len(p.Ask.Builtin) > 0 {
+			ask.Builtin[provider] = slices.Compact(sorted(append(slices.Clone(ask.Builtin[provider]), p.Ask.Builtin...)))
+		}
+		d.Permissions.Ask = ask
 	}
 	if o.Tools != nil || o.Permissions != nil {
 		// An ask entry for a tool this target removed has nothing left
 		// to ask about. validate reports one the override itself names.
-		d.Permissions.Ask = slices.DeleteFunc(slices.Clone(d.Permissions.Ask), func(tool string) bool {
-			return !d.Tools.has(tool)
-		})
+		ask := Ask{MCP: slices.DeleteFunc(slices.Clone(d.Permissions.Ask.MCP), func(tool string) bool {
+			return !d.Tools.hasMCP(tool)
+		}), Builtin: maps.Clone(d.Permissions.Ask.Builtin)}
+		if asked, ok := ask.Builtin[provider]; ok {
+			kept, _ := d.Tools.BuiltinFor(provider)
+			ask.Builtin[provider] = slices.DeleteFunc(slices.Clone(asked), func(tool string) bool {
+				return !slices.Contains(kept, tool)
+			})
+		}
+		d.Permissions.Ask = ask
 	}
 	if o.Limits != nil {
 		lim, err := limits(d.Limits, o.Limits)
@@ -510,7 +515,7 @@ func override(d Definition, o v1alpha1.AgentOverride) (Definition, error) {
 func vault(spec v1alpha1.VaultSpec) Vault {
 	v := Vault{Credentials: make([]Credential, 0, len(spec.Credentials))}
 	for _, c := range spec.Credentials {
-		cr := Credential{Name: c.Name, SecretRef: c.SecretRef, Env: c.For.Env, GitHost: c.For.GitHost}
+		cr := Credential{Name: c.Name, SecretRef: c.SecretRef, Env: c.For.Env}
 		if c.For.MCPServer != nil {
 			cr.MCPServer = c.For.MCPServer.Ref
 		}
@@ -523,17 +528,19 @@ func vault(spec v1alpha1.VaultSpec) Vault {
 // narrowTools applies an override's tools to an agent's, returning new
 // Tools. An override can only take tools away (ADR 0004); one that would
 // add a tool is an error, which validate reports first with its position.
-func narrowTools(t Tools, o *v1alpha1.ToolsOverride) (Tools, error) {
-	out := Tools{Builtin: t.Builtin, MCP: maps.Clone(t.MCP)}
+func narrowTools(t Tools, o *v1alpha1.ToolsOverride, provider string) (Tools, error) {
+	out := Tools{Builtin: maps.Clone(t.Builtin), MCP: maps.Clone(t.MCP)}
 	if o.Builtin != nil {
-		out.Builtin = []string{}
+		have, _ := t.BuiltinFor(provider)
+		kept := []string{}
 		for _, b := range o.Builtin {
-			if !slices.Contains(t.Builtin, string(b)) {
-				return Tools{}, fmt.Errorf("tools.builtin: %q is not one of the agent's built-in tools", b)
+			if !slices.Contains(have, b) {
+				return Tools{}, fmt.Errorf("tools.builtin: %q is not one of the agent's built-in tools on %s", b, provider)
 			}
-			out.Builtin = append(out.Builtin, string(b))
+			kept = append(kept, b)
 		}
-		slices.Sort(out.Builtin)
+		slices.Sort(kept)
+		out.Builtin[provider] = kept
 	}
 	for _, m := range o.MCP {
 		srv, ok := out.MCP[m.Ref]
@@ -551,13 +558,10 @@ func narrowTools(t Tools, o *v1alpha1.ToolsOverride) (Tools, error) {
 	return out, nil
 }
 
-// has reports whether a permissions.ask entry (a builtin name, or
-// server/tool) names a tool in t.
-func (t Tools) has(tool string) bool {
-	server, name, isMCP := strings.Cut(tool, "/")
-	if !isMCP {
-		return slices.Contains(t.Builtin, tool)
-	}
+// hasMCP reports whether a permissions.ask.mcp entry (server/tool) names
+// a tool in t.
+func (t Tools) hasMCP(tool string) bool {
+	server, name, _ := strings.Cut(tool, "/")
 	srv, ok := t.MCP[server]
 	return ok && (srv.AllowTools == nil || slices.Contains(srv.AllowTools, name))
 }
@@ -681,5 +685,15 @@ func modelRefs(refs []v1alpha1.ModelRef) []string {
 func sorted(xs []string) []string {
 	out := append(make([]string, 0, len(xs)), xs...)
 	slices.Sort(out)
+	return out
+}
+
+// byProvider normalizes a provider-keyed tool map: every list sorted and
+// never nil, so an empty list and a missing key stay different.
+func byProvider(m v1alpha1.BuiltinTools) map[string][]string {
+	out := make(map[string][]string, len(m))
+	for p, tools := range m {
+		out[p] = sorted(tools)
+	}
 	return out
 }

@@ -109,6 +109,10 @@ func (r *renderer) render() error {
 	if err != nil {
 		return err
 	}
+	script := setupScript(a)
+	if script != nil {
+		b.Files[setupPath] = script
+	}
 	allow, deny := r.tools()
 	b.Files[dockerfilePath] = dockerfile(dockerfileData{
 		LogicalID: a.ID(),
@@ -118,6 +122,7 @@ func (r *renderer) render() error {
 		Packages:  container.Packages(a.Sandbox),
 		Allow:     allow,
 		Deny:      deny,
+		Setup:     script != nil,
 	})
 
 	b.Invocation = r.invocation()
@@ -303,12 +308,6 @@ func (r *renderer) values(kvs []v1alpha1.KeyValue) map[string]string {
 
 // gitagent's built-in tools at the pinned commit (crates/tools/src).
 var (
-	builtinTools = map[string][]string{
-		"shell": {"exec", "write_stdin"},
-		"read":  {"read_file", "image_read"},
-		"write": {"write_file"},
-		"edit":  {"str_replace", "apply_patch"},
-	}
 	// alwaysOn are offered whatever the card says: they act on nothing
 	// outside the run.
 	alwaysOn = []string{"skill", "todo"}
@@ -322,33 +321,17 @@ var (
 // Tools under permissions.ask are left out of the allow list, or denied.
 func (r *renderer) tools() (allow, deny []string) {
 	d := r.a.Definition
-	var enabled []string
-	for _, t := range d.Tools.Builtin {
-		names, ok := builtinTools[t]
-		if ok {
-			enabled = append(enabled, names...)
-			continue
-		}
-		switch t {
-		case "glob", "grep":
-			if slices.Contains(d.Tools.Builtin, "shell") {
-				r.warnf("%s has no gitagent tool of its own; the agent can do it through shell", t)
-			} else {
-				r.warnf("%s has no gitagent tool, and without shell this agent can't search files", t)
-			}
-		default:
-			r.warnf("%s isn't available on gitagent; the agent runs without it", t)
-		}
-	}
+	// The card names gitagent's own tools (ADR 0023); validate checked
+	// them. skill and todo are always on, so naming them changes nothing.
+	builtin, _ := d.Tools.BuiltinFor(Name)
+	enabled := slices.DeleteFunc(slices.Clone(builtin), func(t string) bool { return slices.Contains(alwaysOn, t) })
 
 	var asked []string
-	for _, t := range d.Permissions.Ask {
-		if server, tool, ok := strings.Cut(t, "/"); ok {
-			asked = append(asked, server+"__"+tool)
-		} else {
-			asked = append(asked, builtinTools[t]...)
-		}
+	for _, t := range d.Permissions.Ask.MCP {
+		server, tool, _ := strings.Cut(t, "/")
+		asked = append(asked, server+"__"+tool)
 	}
+	asked = append(asked, d.Permissions.Ask.Builtin[Name]...)
 
 	var narrowed, open []string
 	for _, name := range slices.Sorted(maps.Keys(d.Tools.MCP)) {
@@ -418,7 +401,7 @@ func (r *renderer) invocation() *state.Invocation {
 	parts := []string{"docker", "run", "--rm", "--platform", r.b.Platform, "--memory", container.Memory(a.Sandbox)}
 	parts = append(parts, "--volume", container.WorkspaceVolume(a))
 
-	secrets := a.SecretRefs()
+	secrets := slices.Compact(slices.Sorted(slices.Values(append(a.SecretRefs(), a.SetupSecretRefs()...))))
 	vars := a.SecretVars()
 	for _, v := range slices.Sorted(maps.Keys(vars)) {
 		if secret := vars[v]; v != secret {

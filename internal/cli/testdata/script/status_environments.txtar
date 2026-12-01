@@ -18,7 +18,7 @@ cmp stdout status.json
 Target ma-cloud (state serial 3)
   OBJECT               PROVIDER              HOST ID   VERSION  DIGEST               APPLIED           CONFIGURATION
   Environment/default  managed-agents/cloud  env_01    -        sha256:111111111111  2026-11-01 10:00  for Agent/hello
-  Agent/hello          managed-agents/cloud  agent_01  1        sha256:08ffaed7b158  2026-11-01 10:00  up to date
+  Agent/hello          managed-agents/cloud  agent_01  1        sha256:79417a7cfe20  2026-11-01 10:00  changed
 -- status.json --
 {
   "targets": [
@@ -34,10 +34,10 @@ Target ma-cloud (state serial 3)
           "placement": "cloud",
           "hostId": "agent_01",
           "version": "1",
-          "specDigest": "sha256:08ffaed7b158236f52eb743bb34362fe8fc394e6c9399cf06e771fb2d26ffe2f",
-          "resolvedDigest": "sha256:08ffaed7b158236f52eb743bb34362fe8fc394e6c9399cf06e771fb2d26ffe2f",
+          "specDigest": "sha256:79417a7cfe20236f52eb743bb34362fe8fc394e6c9399cf06e771fb2d26ffe2f",
+          "resolvedDigest": "sha256:79417a7cfe20236f52eb743bb34362fe8fc394e6c9399cf06e771fb2d26ffe2f",
           "appliedAt": "2026-11-01T10:00:00Z",
-          "configuration": "upToDate",
+          "configuration": "changed",
           "environment": {
             "name": "default",
             "hostId": "env_01"
@@ -70,8 +70,8 @@ Target ma-cloud (state serial 3)
       "provider": "managed-agents",
       "providerVersion": "0.4.0",
       "placement": "cloud",
-      "specDigest": "sha256:08ffaed7b158236f52eb743bb34362fe8fc394e6c9399cf06e771fb2d26ffe2f",
-      "resolvedDigest": "sha256:08ffaed7b158236f52eb743bb34362fe8fc394e6c9399cf06e771fb2d26ffe2f",
+      "specDigest": "sha256:79417a7cfe20236f52eb743bb34362fe8fc394e6c9399cf06e771fb2d26ffe2f",
+      "resolvedDigest": "sha256:79417a7cfe20236f52eb743bb34362fe8fc394e6c9399cf06e771fb2d26ffe2f",
       "binding": {"hostId": "agent_01", "version": "1"},
       "definition": {},
       "source": {},

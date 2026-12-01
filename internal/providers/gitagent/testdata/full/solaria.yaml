@@ -8,12 +8,12 @@ spec:
     preferred: anthropic:claude-sonnet-5-5
     fallback: [openai:gpt-6-astra]
   tools:
-    builtin: [shell, read, edit, grep]
+    builtin: {gitagent: [exec, write_stdin, read_file, image_read, str_replace, apply_patch]}
     mcp:
       - {ref: github, allowTools: [create_issue, get_pull_request]}
       - {ref: docs, allowTools: [search]}
   skills: [skills/triage]
-  permissions: {ask: [shell, github/create_issue]}
+  permissions: {ask: {mcp: [github/create_issue], builtin: {gitagent: [exec, write_stdin]}}}
   limits: {maxTurns: 40, timeout: 15m}
 ---
 apiVersion: solaria.sh/v1alpha1

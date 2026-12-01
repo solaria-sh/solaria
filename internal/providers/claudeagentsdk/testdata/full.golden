@@ -49,11 +49,11 @@
     "OTEL_EXPORTER_OTLP_PROTOCOL": "http/protobuf",
     "OTEL_LOGS_EXPORTER": "otlp",
     "OTEL_METRICS_EXPORTER": "otlp",
-    "OTEL_RESOURCE_ATTRIBUTES": "gen_ai.agent.name=reviewer,gen_ai.agent.version=sha256:9f5fb78bb8b78d729eb27da56541a616b5e15c76ccf184c06be2594b54149d52,service.version=sha256:9f5fb78bb8b78d729eb27da56541a616b5e15c76ccf184c06be2594b54149d52,solaria.agent.spec_digest=sha256:9f5fb78bb8b78d729eb27da56541a616b5e15c76ccf184c06be2594b54149d52,solaria.target=dev,service.namespace=platform,team=code%20review%2C%20core",
+    "OTEL_RESOURCE_ATTRIBUTES": "gen_ai.agent.name=reviewer,gen_ai.agent.version=sha256:afc34bb669847735edc76f1df2d677484ab68c3d45501fc7ebd59373dbf311ae,service.version=sha256:afc34bb669847735edc76f1df2d677484ab68c3d45501fc7ebd59373dbf311ae,solaria.agent.spec_digest=sha256:afc34bb669847735edc76f1df2d677484ab68c3d45501fc7ebd59373dbf311ae,solaria.target=dev,service.namespace=platform,team=code%20review%2C%20core",
     "OTEL_SERVICE_NAME": "reviewer",
     "SOLARIA_LOGICAL_ID": "Agent/reviewer",
-    "SOLARIA_RESOLVED_DIGEST": "sha256:9f5fb78bb8b78d729eb27da56541a616b5e15c76ccf184c06be2594b54149d52",
-    "SOLARIA_SPEC_DIGEST": "sha256:9f5fb78bb8b78d729eb27da56541a616b5e15c76ccf184c06be2594b54149d52",
+    "SOLARIA_RESOLVED_DIGEST": "sha256:afc34bb669847735edc76f1df2d677484ab68c3d45501fc7ebd59373dbf311ae",
+    "SOLARIA_SPEC_DIGEST": "sha256:afc34bb669847735edc76f1df2d677484ab68c3d45501fc7ebd59373dbf311ae",
     "SOLARIA_TARGET": "dev"
   },
   "scratch": {
@@ -82,7 +82,7 @@
   "agent": {
     "logicalId": "Agent/reviewer",
     "target": "dev",
-    "resolvedDigest": "sha256:9f5fb78bb8b78d729eb27da56541a616b5e15c76ccf184c06be2594b54149d52"
+    "resolvedDigest": "sha256:afc34bb669847735edc76f1df2d677484ab68c3d45501fc7ebd59373dbf311ae"
   },
   "sdk": {
     "runtime": "node",
@@ -104,6 +104,7 @@
       "Edit",
       "Grep",
       "Read",
+      "TodoWrite",
       "Skill"
     ],
     "allowedTools": [
@@ -111,6 +112,7 @@
       "Grep",
       "Read",
       "Skill",
+      "TodoWrite",
       "mcp__docs__*",
       "mcp__github__get_pull_request"
     ],

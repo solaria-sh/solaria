@@ -32,7 +32,7 @@ Target local (stub/file)
       host: stub_b417c6ca992b version 1
 
   + Agent/delta
-      resolvedDigest: sha256:198856488b02
+      resolvedDigest: sha256:f3ac0181fc2d
 
   - Agent/gamma (no longer selected by this target)
       host: stub_db92bcd27a2d version 1

@@ -1,9 +1,6 @@
 package resolve
 
 import (
-	"slices"
-	"strings"
-
 	"github.com/solaria-sh/solaria/internal/api/v1alpha1"
 )
 
@@ -12,7 +9,7 @@ import (
 // new Format (ADR 0008). The one exception is a new field that is omitted
 // when empty, such as Vaults or Output: agents that don't use it keep their
 // digests.
-const Format = "solaria.sh/definition/v1"
+const Format = "solaria.sh/definition/v2"
 
 // Definition is everything that makes up an agent's behavior, normalized so
 // that equal agents produce equal JSON. It is the digest input, and what
@@ -43,27 +40,6 @@ type Definition struct {
 	// Workspace is set only when the agent may not write to its workspace,
 	// so read-write agents, the default, keep their digests (ADR 0017).
 	Workspace *Workspace `json:"workspace,omitempty"`
-	// Repositories the agent works on, sorted by name. Left out when there
-	// are none, so other agents keep their digests (ADR 0017). Where each
-	// comes from belongs to the target, so it isn't here.
-	Repositories []Repository `json:"repositories,omitempty"`
-}
-
-// Repository is a repository an agent declares, and its access.
-type Repository struct {
-	Name   string          `json:"name"`
-	Access v1alpha1.Access `json:"access"`
-}
-
-// repositories normalizes an agent's repositories: sorted by name, nil
-// when there are none.
-func repositories(rs []v1alpha1.RepositoryNeed) []Repository {
-	var out []Repository
-	for _, r := range rs {
-		out = append(out, Repository{Name: r.Name, Access: r.Access})
-	}
-	slices.SortFunc(out, func(a, b Repository) int { return strings.Compare(a.Name, b.Name) })
-	return out
 }
 
 // Workspace is what the agent may do to the folder it works on.
@@ -99,7 +75,6 @@ type Credential struct {
 	SecretRef string `json:"secretRef"`
 	MCPServer string `json:"mcpServer,omitempty"`
 	Env       string `json:"env,omitempty"`
-	GitHost   string `json:"gitHost,omitempty"`
 }
 
 // Model is the resolved model binding.
@@ -111,8 +86,10 @@ type Model struct {
 
 // Tools are the tools the agent may use.
 type Tools struct {
-	// Builtin tool names, sorted.
-	Builtin []string `json:"builtin"`
+	// Builtin tools by provider, each list in the host's own names, sorted
+	// (ADR 0023). Every provider's list is kept, like Providers, so an agent
+	// has the same digest in every target.
+	Builtin map[string][]string `json:"builtin"`
 	// MCP servers by McpServer name.
 	MCP map[string]MCPServer `json:"mcp"`
 }
@@ -133,8 +110,23 @@ type Skill struct {
 
 // Permissions narrow tool use.
 type Permissions struct {
-	// Ask lists tools needing approval, sorted.
-	Ask []string `json:"ask"`
+	// Ask lists tools needing approval.
+	Ask Ask `json:"ask"`
+}
+
+// Ask lists tools needing approval, split like Tools.
+type Ask struct {
+	// MCP tools as server/tool, sorted.
+	MCP []string `json:"mcp"`
+	// Builtin tools by provider, each list sorted.
+	Builtin map[string][]string `json:"builtin"`
+}
+
+// BuiltinFor returns the agent's built-in tools on one provider's host,
+// and whether the agent has a list for it.
+func (t Tools) BuiltinFor(provider string) ([]string, bool) {
+	tools, ok := t.Builtin[provider]
+	return tools, ok
 }
 
 // Limits bound each run.

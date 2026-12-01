@@ -61,13 +61,13 @@ spec:
     fallback: [openai:gpt-6-astra]
     effort: high
   tools:
-    builtin: [shell, read, grep]
+    builtin: {gitagent: [exec, write_stdin, read_file, image_read], managed-agents: [bash, read, grep]}
     mcp:
       - ref: git-host
         allowTools: [get_pull_request, add_comment]
   skills: [skills/review-rubric]
   permissions:
-    ask: [shell, git-host/add_comment]
+    ask: {mcp: [git-host/add_comment], builtin: {gitagent: [exec, write_stdin], managed-agents: [bash]}}
   limits: {maxTurns: 40, timeout: 30m}
   vaults: [{ref: git-host}]
 ---

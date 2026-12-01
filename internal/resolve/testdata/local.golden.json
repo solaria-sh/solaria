@@ -3,10 +3,10 @@
     "id": "Agent/helper",
     "provider": "gitagent",
     "placement": "docker",
-    "specDigest": "sha256:f5cb564aade5b9a0225bc3f44d6ebe43c6783ea48e6e6a8f016e35c89c42d808",
-    "resolvedDigest": "sha256:f5cb564aade5b9a0225bc3f44d6ebe43c6783ea48e6e6a8f016e35c89c42d808",
+    "specDigest": "sha256:c67c328721e3829ed46b04ab586e489646e4bbd79e42a3dbacfb4c95dd754351",
+    "resolvedDigest": "sha256:c67c328721e3829ed46b04ab586e489646e4bbd79e42a3dbacfb4c95dd754351",
     "definition": {
-      "format": "solaria.sh/definition/v1",
+      "format": "solaria.sh/definition/v2",
       "instructions": [
         "You review pull requests.\n"
       ],
@@ -15,12 +15,15 @@
         "fallback": []
       },
       "tools": {
-        "builtin": [],
+        "builtin": {},
         "mcp": {}
       },
       "skills": {},
       "permissions": {
-        "ask": []
+        "ask": {
+          "mcp": [],
+          "builtin": {}
+        }
       },
       "limits": {},
       "providers": {}
@@ -30,10 +33,10 @@
     "id": "Agent/reviewer",
     "provider": "gitagent",
     "placement": "docker",
-    "specDigest": "sha256:5bb93c87859f250a1e731831f406d313200a6834b89fdfd242694518a347ffd6",
-    "resolvedDigest": "sha256:557ac38d5d17813bd8d32d458b029f920ec2cb03464a4929152350cc85729db4",
+    "specDigest": "sha256:2f5d21932d4dad038952e2edc7d2c430892a054aa8b666effe81f9deb1c829d1",
+    "resolvedDigest": "sha256:80e8f64c754fa3d098fb0e8df09810909fee57005fce58b5abfb115c58bc492c",
     "definition": {
-      "format": "solaria.sh/definition/v1",
+      "format": "solaria.sh/definition/v2",
       "description": "Reviews pull requests",
       "instructions": [
         "You review pull requests.\n",
@@ -45,11 +48,17 @@
         "effort": "high"
       },
       "tools": {
-        "builtin": [
-          "grep",
-          "read",
-          "shell"
-        ],
+        "builtin": {
+          "gitagent": [
+            "exec",
+            "read_file"
+          ],
+          "managed-agents": [
+            "bash",
+            "grep",
+            "read"
+          ]
+        },
         "mcp": {
           "git-host": {
             "spec": {
@@ -82,10 +91,16 @@
         }
       },
       "permissions": {
-        "ask": [
-          "git-host/add_comment",
-          "shell"
-        ]
+        "ask": {
+          "mcp": [
+            "git-host/add_comment"
+          ],
+          "builtin": {
+            "managed-agents": [
+              "bash"
+            ]
+          }
+        }
       },
       "limits": {
         "maxTurns": 10,

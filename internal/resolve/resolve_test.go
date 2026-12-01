@@ -6,6 +6,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -33,13 +34,17 @@ spec:
     fallback: [anthropic:claude-haiku-5-5, openai:gpt-6-astra]
     effort: high
   tools:
-    builtin: [shell, read, grep]
+    builtin:
+      managed-agents: [bash, read, grep]
+      gitagent: [exec, read_file]
     mcp:
       - ref: git-host
         allowTools: [get_pull_request, add_comment]
   skills: [skills/review-rubric]
   permissions:
-    ask: [shell, git-host/add_comment]
+    ask:
+      mcp: [git-host/add_comment]
+      builtin: {managed-agents: [bash]}
   limits: {maxTurns: 40, timeout: 90m}
   providers:
     managed-agents: {inference_geo: us, speed: standard}
@@ -238,29 +243,35 @@ func TestNarrowingOverride(t *testing.T) {
         builtin: [read, grep]
         mcp: [{ref: git-host, allowTools: [get_pull_request]}]
       permissions:
-        ask: [grep]
+        ask: {builtin: [grep]}
 `
 	all := resolveAll(t, files)
 	cloud := find(t, all["cloud"], "reviewer")
 	d := cloud.Definition
-	if got := strings.Join(d.Tools.Builtin, ","); got != "grep,read" {
+	if got := strings.Join(d.Tools.Builtin["managed-agents"], ","); got != "grep,read" {
 		t.Errorf("builtin = %s, want grep,read", got)
+	}
+	if got := strings.Join(d.Tools.Builtin["gitagent"], ","); got != "exec,read_file" {
+		t.Errorf("gitagent builtin = %s, want the agent's own: an override narrows only its target's provider", got)
 	}
 	if got := strings.Join(d.Tools.MCP["git-host"].AllowTools, ","); got != "get_pull_request" {
 		t.Errorf("git-host allowTools = %s, want get_pull_request", got)
 	}
-	// shell and git-host/add_comment are gone here, so asking for them is
+	// bash and git-host/add_comment are gone here, so asking for them is
 	// dropped; grep is added.
-	if got := strings.Join(d.Permissions.Ask, ","); got != "grep" {
-		t.Errorf("ask = %s, want grep", got)
+	if got := strings.Join(d.Permissions.Ask.Builtin["managed-agents"], ","); got != "grep" {
+		t.Errorf("ask.builtin = %s, want grep", got)
+	}
+	if len(d.Permissions.Ask.MCP) != 0 {
+		t.Errorf("ask.mcp = %v, want none: add_comment was removed", d.Permissions.Ask.MCP)
 	}
 	if cloud.ResolvedDigest == cloud.SpecDigest {
 		t.Error("narrowing didn't change resolvedDigest")
 	}
 
 	local := find(t, all["local"], "reviewer").Definition
-	if got := strings.Join(local.Tools.Builtin, ","); got != "grep,read,shell" {
-		t.Errorf("local builtin = %s, want the agent's own grep,read,shell", got)
+	if got := strings.Join(local.Tools.Builtin["managed-agents"], ","); got != "bash,grep,read" {
+		t.Errorf("local builtin = %s, want the agent's own bash,grep,read", got)
 	}
 	if got := strings.Join(local.Tools.MCP["git-host"].AllowTools, ","); got != "add_comment,get_pull_request" {
 		t.Errorf("local git-host allowTools = %s, want the agent's own", got)
@@ -273,7 +284,7 @@ func TestNarrowingOverride(t *testing.T) {
 func TestNarrowingRemovesAll(t *testing.T) {
 	files := maps.Clone(project)
 	files["agents.yaml"] = strings.Replace(files["agents.yaml"], "        allowTools: [get_pull_request, add_comment]\n", "", 1)
-	files["agents.yaml"] = strings.Replace(files["agents.yaml"], "ask: [shell, git-host/add_comment]", "ask: [shell]", 1)
+	files["agents.yaml"] = strings.Replace(files["agents.yaml"], "      mcp: [git-host/add_comment]\n", "", 1)
 	files["environments.yaml"] += `  overrides:
     reviewer:
       tools:
@@ -281,14 +292,14 @@ func TestNarrowingRemovesAll(t *testing.T) {
         mcp: [{ref: git-host, allowTools: [list_files]}]
 `
 	d := find(t, resolveAll(t, files)["cloud"], "reviewer").Definition
-	if len(d.Tools.Builtin) != 0 {
-		t.Errorf("builtin = %v, want none", d.Tools.Builtin)
+	if tools, ok := d.Tools.BuiltinFor("managed-agents"); !ok || len(tools) != 0 {
+		t.Errorf("builtin = %v, want an empty list", d.Tools.Builtin)
 	}
 	if got := strings.Join(d.Tools.MCP["git-host"].AllowTools, ","); got != "list_files" {
 		t.Errorf("git-host allowTools = %s, want list_files", got)
 	}
-	if len(d.Permissions.Ask) != 0 {
-		t.Errorf("ask = %v, want none: shell was removed", d.Permissions.Ask)
+	if len(d.Permissions.Ask.Builtin["managed-agents"]) != 0 || len(d.Permissions.Ask.MCP) != 0 {
+		t.Errorf("ask = %v, want none: bash was removed", d.Permissions.Ask)
 	}
 }
 
@@ -317,9 +328,10 @@ func TestDigestStability(t *testing.T) {
 			delete(f, "servers.yaml")
 			delete(f, "agents.yaml")
 		}, true},
-		{"builtin order", replace("agents.yaml", "[shell, read, grep]", "[grep, shell, read]"), true},
+		{"builtin order", replace("agents.yaml", "[bash, read, grep]", "[grep, bash, read]"), true},
+		{"builtin provider order", replace("agents.yaml", "      managed-agents: [bash, read, grep]\n      gitagent: [exec, read_file]\n", "      gitagent: [exec, read_file]\n      managed-agents: [bash, read, grep]\n"), true},
 		{"allowTools order", replace("agents.yaml", "[get_pull_request, add_comment]", "[add_comment, get_pull_request]"), true},
-		{"ask order", replace("agents.yaml", "[shell, git-host/add_comment]", "[git-host/add_comment, shell]"), true},
+		{"ask form", replace("agents.yaml", "builtin: {managed-agents: [bash]}", "builtin:\n        managed-agents: [bash]"), true},
 		{"equal timeout", replace("agents.yaml", "timeout: 90m", "timeout: 1h30m"), true},
 		{"instruction file renamed", func(f map[string]string) {
 			f["prompts/role.md"] = f["role.md"]
@@ -341,6 +353,8 @@ func TestDigestStability(t *testing.T) {
 		{"MCP server changed", replace("servers.yaml", "git.example.com", "git.example.org"), false},
 		{"secret reference renamed", replace("servers.yaml", "secretRef: GIT_HOST_TOKEN", "secretRef: GIT_TOKEN"), false},
 		{"passthrough field", replace("agents.yaml", "inference_geo: us", "inference_geo: eu"), false},
+		{"another provider's tools", replace("agents.yaml", "gitagent: [exec, read_file]", "gitagent: [exec]"), false},
+		{"tools listed for no provider", replace("agents.yaml", "      gitagent: [exec, read_file]\n", ""), false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -446,28 +460,33 @@ func TestWorkspaceDigest(t *testing.T) {
 	}
 }
 
-// TestRepositories checks that an agent's repositories are in its digest,
-// in any order, while where they come from isn't, and that a clone's token
-// never becomes a variable of the run (ADR 0017).
-func TestRepositories(t *testing.T) {
-	files := func(repos, url string) map[string]string {
-		return map[string]string{
-			"role.md": "You build.\n",
-			"solaria.yaml": `apiVersion: solaria.sh/v1alpha1
+// TestSetup checks that an Environment's setup steps reach its agents with
+// each target's values, that neither the steps nor the values change an
+// agent's digests, and that a step's secret never becomes a variable of the
+// run (ADR 0022).
+func TestSetup(t *testing.T) {
+	files := map[string]string{
+		"role.md": "You build.\n",
+		"solaria.yaml": `apiVersion: solaria.sh/v1alpha1
 kind: Agent
 metadata: {name: builder}
 spec:
   instructions: [role.md]
   model: {preferred: anthropic:claude-sonnet-5-5}
-` + repos + `  vaults: [{ref: git}]
 ---
 apiVersion: solaria.sh/v1alpha1
-kind: Vault
-metadata: {name: git}
+kind: Environment
+metadata: {name: product}
 spec:
-  credentials:
-    - {name: azure, secretRef: AZURE_DEVOPS_TOKEN, for: {gitHost: dev.azure.com}}
-    - {name: cli, secretRef: CLI_TOKEN, for: {env: CLI_TOKEN}}
+  setup:
+    - name: clone
+      run: git clone --branch "$REF" "$REPO_URL" product
+      env:
+        - {name: REPO_URL}
+        - {name: REF, value: main}
+        - {name: GH_TOKEN, secretRef: GH_TOKEN}
+    - name: deps
+      run: cd product && npm ci
 ---
 apiVersion: solaria.sh/v1alpha1
 kind: Target
@@ -475,10 +494,11 @@ metadata: {name: local}
 spec:
   provider: stub
   placement: file
-  inputs: &inputs
-    repositories:
-      product: {url: "` + url + `", ref: main, credential: {vault: git, name: azure}}
-      spec: {url: "https://github.com/example/spec.git", depth: 1}
+  environments: [{ref: product}]
+  inputs:
+    setup:
+      env:
+        - {name: REPO_URL, value: "https://example.com/dev.git"}
 ---
 apiVersion: solaria.sh/v1alpha1
 kind: Target
@@ -486,33 +506,43 @@ metadata: {name: cloud}
 spec:
   provider: stub
   placement: file
-  inputs: *inputs
+  environments: [{ref: product}]
+  inputs:
+    setup:
+      env:
+        - {name: REPO_URL, value: "https://example.com/prod.git"}
+        - {name: REF, value: release}
+        - {name: GH_TOKEN, secretRef: PROD_TOKEN}
 `,
-		}
 	}
-	const both = "  repositories:\n    - {name: product, access: read-write}\n    - {name: spec, access: read-only}\n"
-	const reversed = "  repositories:\n    - {name: spec, access: read-only}\n    - {name: product, access: read-write}\n"
-	a := find(t, resolveAll(t, files(both, "https://dev.azure.com/example/factory/_git/product"))["local"], "builder")
-	b := find(t, resolveAll(t, files(reversed, "https://dev.azure.com/example/factory/_git/other"))["local"], "builder")
-	if a.SpecDigest != b.SpecDigest || a.ResolvedDigest != b.ResolvedDigest {
-		t.Errorf("the order of repositories, or a binding's URL, changed the digests")
-	}
-	none := find(t, resolveAll(t, files("", "https://dev.azure.com/example/factory/_git/product"))["local"], "builder")
-	if none.SpecDigest == a.SpecDigest || none.Definition.Repositories != nil {
-		t.Errorf("declaring repositories kept the digest %s", none.SpecDigest)
+	all := resolveAll(t, files)
+	dev, prod := find(t, all["local"], "builder"), find(t, all["cloud"], "builder")
+	if dev.ResolvedDigest != prod.ResolvedDigest {
+		t.Errorf("a target's setup values changed resolvedDigest")
 	}
 
-	want := []resolve.BoundRepository{
-		{Name: "product", Access: v1alpha1.AccessReadWrite, URL: "https://dev.azure.com/example/factory/_git/product", Ref: "main", SecretRef: "AZURE_DEVOPS_TOKEN"},
-		{Name: "spec", Access: v1alpha1.AccessReadOnly, URL: "https://github.com/example/spec.git", Depth: 1},
+	want := []resolve.SetupStep{
+		{Name: "clone", Run: `git clone --branch "$REF" "$REPO_URL" product`, Env: []v1alpha1.KeyValue{
+			{Name: "REPO_URL", Value: "https://example.com/prod.git"},
+			{Name: "REF", Value: "release"},
+			{Name: "GH_TOKEN", SecretRef: "PROD_TOKEN"},
+		}},
+		{Name: "deps", Run: "cd product && npm ci"},
 	}
-	if got := a.Repositories(); !slices.Equal(got, want) {
-		t.Errorf("Repositories() = %+v, want %+v", got, want)
+	if got := prod.Setup(); !reflect.DeepEqual(got, want) {
+		t.Errorf("Setup() = %+v, want %+v", got, want)
 	}
-	if got := a.CloneSecretRefs(); !slices.Equal(got, []string{"AZURE_DEVOPS_TOKEN"}) {
-		t.Errorf("CloneSecretRefs() = %v", got)
+	if got := dev.Setup()[0].Env; !reflect.DeepEqual(got, []v1alpha1.KeyValue{
+		{Name: "REPO_URL", Value: "https://example.com/dev.git"},
+		{Name: "REF", Value: "main"},
+		{Name: "GH_TOKEN", SecretRef: "GH_TOKEN"},
+	}) {
+		t.Errorf("dev's clone step gets %+v, want the target's URL and the step's defaults", got)
 	}
-	if got := a.SecretVars(); len(got) != 1 || got["CLI_TOKEN"] != "CLI_TOKEN" {
-		t.Errorf("SecretVars() = %v, want only CLI_TOKEN: a clone's token never reaches the run", got)
+	if got := prod.SetupSecretRefs(); !slices.Equal(got, []string{"PROD_TOKEN"}) {
+		t.Errorf("SetupSecretRefs() = %v", got)
+	}
+	if got := prod.SecretVars(); len(got) != 0 {
+		t.Errorf("SecretVars() = %v, want none: a step's secret never reaches the run", got)
 	}
 }

@@ -110,9 +110,9 @@ spec:
     preferred: MODEL
     fallback: [openai:gpt-6-astra]
   tools:
-    builtin: [shell]
+    builtin: {stub: [shell]}
     mcp: [{ref: local-only}, {ref: remote}]
-  permissions: {ask: [shell]}
+  permissions: {ask: {mcp: [remote/search]}}
 ---
 apiVersion: solaria.sh/v1alpha1
 kind: McpServer
@@ -162,7 +162,7 @@ func TestCapabilityChecks(t *testing.T) {
 		`error: Agent/a on limited/here: McpServer "local-only" offers stdio, and this host connects over streamable-http only`,
 		`img.yaml: error: Environment "img" for Agent/a on limited/here: spec.image isn't supported here`,
 		"warning: Agent/a on limited/here: model.fallback is ignored; this host has no model fallback",
-		"warning: Agent/a on limited/here: this host can't ask for approval in unattended runs, so shell will be denied",
+		"warning: Agent/a on limited/here: this host can't ask for approval in unattended runs, so remote/search will be denied",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("diagnostics lack %q; got:\n%s", want, got)
@@ -189,7 +189,7 @@ func TestCapabilityWarningsDoNotStopThePlan(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := plan.Diagnostics.String()
-	if !strings.Contains(got, "fallback model openai:gpt-6-astra is skipped") || !strings.Contains(got, "shell will be denied") {
+	if !strings.Contains(got, "fallback model openai:gpt-6-astra is skipped") || !strings.Contains(got, "remote/search will be denied") {
 		t.Errorf("warnings = %s", got)
 	}
 	if c, _, _, _ := plan.Counts(); c != 1 {
@@ -240,8 +240,8 @@ func TestLimitEnforcement(t *testing.T) {
 func TestOutputSchemaCapability(t *testing.T) {
 	files := project("anthropic:claude-haiku-5-5", "")
 	files["project/agent.yaml"] = strings.Replace(files["project/agent.yaml"],
-		"  permissions: {ask: [shell]}\n",
-		"  permissions: {ask: [shell]}\n  output:\n    schema: {type: object, properties: {verdict: {type: string}}}\n", 1)
+		"  permissions: {ask: {mcp: [remote/search]}}\n",
+		"  permissions: {ask: {mcp: [remote/search]}}\n  output:\n    schema: {type: object, properties: {verdict: {type: string}}}\n", 1)
 	caps := provider.Capabilities{
 		ModelProviders: []string{"anthropic"},
 		Fallback:       true,

@@ -35,7 +35,7 @@ The build context stays in `.solaria/gitagent/<target>/<agent>/` for inspection.
 |---|---|
 | `model.preferred`, `model.fallback` | `model.preferred`, `model.fallback` |
 | `model.effort` | ignored, with a warning: gitagent sets reasoning through its model profile |
-| `tools.builtin` | `shell`, `read`, `write` and `edit` map to gitagent's tools. `glob` and `grep` have none, so the agent searches through `shell`. `web_fetch` and `web_search` aren't available. Plan warns about each. |
+| `tools.builtin.gitagent` | gitagent's own tools, as written ([ADR 0023](../adr/0023-provider-native-builtin-tools.md)): `apply_patch`, `exec`, `image_read`, `memory`, `plan`, `read_file`, `str_replace`, `subagent`, `workflow`, `write_file` and `write_stdin`. `skill` and `todo` are always on, so listing them changes nothing. gitagent has no file search or web tools; an agent searches through `exec`. |
 | `tools.mcp` | `mcp_servers`. A remote is used when the server has one, so the agent reaches the same server it would on a cloud host; otherwise `npx` or `uvx` runs the package. |
 | `allowTools` | `--allowed-tools` when every MCP ref lists `allowTools`, or `--disallowed-tools` for the built-ins the agent leaves out when none do. A mix can't be expressed, so plan fails. |
 | `permissions.ask` | the tool is denied: nobody can approve during an unattended run |
@@ -44,7 +44,7 @@ The build context stays in `.solaria/gitagent/<target>/<agent>/` for inspection.
 | `secretRef` | `${NAME}` in `gitagent.yaml`; the run command passes the variable from the secret source |
 | `telemetry` | `OTEL_*` variables in the run command. gitagent doesn't read `OTEL_RESOURCE_ATTRIBUTES` yet, so the identity and `resourceAttributes` set there don't reach its traces. |
 | `workspace.access: read-only` | the workspace is mounted `:ro` |
-| `repositories` | not supported; plan fails, naming each one: the image runs gitagent directly, with nothing to clone before it. Use [claude-agent-sdk](claude-agent-sdk.md#repositories). |
+| Environment `setup` | the image's entrypoint, `/usr/local/bin/solaria-setup`, runs each step with `sh -e` in `/workspace`, then starts gitagent. A step gets `PATH`, `HOME` and its own variables. Its secrets reach the container under their own names, and the entrypoint unsets those gitagent isn't given before it starts gitagent. A failed step exits 2 and names the step on stderr. The workspace is mounted `:ro` when the agent's is read-only, so setup with a read-only workspace fails plan. |
 | identity | `SOLARIA_LOGICAL_ID`, `SOLARIA_TARGET`, `SOLARIA_SPEC_DIGEST` and `SOLARIA_RESOLVED_DIGEST` in the run command |
 
 ## Sandbox

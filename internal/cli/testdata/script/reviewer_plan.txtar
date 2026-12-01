@@ -16,14 +16,14 @@ stdout '^valid: 1 Agent, 3 Targets, 1 Environment, 1 McpServer$'
 # a resolvedDigest. local-gitagent overrides the model, so its differs.
 exec solaria plan -t ma-cloud
 stdout '^  \+ Environment/review$'
-stdout '^      resolvedDigest: sha256:ff171fe9c371$'
+stdout '^      resolvedDigest: sha256:d10cdbbaca3a$'
 stderr 'limits.maxTurns, limits.timeout aren''t enforced on this host'
 
 exec solaria plan -t ma-self-hosted
-stdout '^      resolvedDigest: sha256:ff171fe9c371$'
+stdout '^      resolvedDigest: sha256:d10cdbbaca3a$'
 stdout 'note: the worker needs the environment''s key'
 
 exec solaria plan -t local-gitagent
-stdout '^      resolvedDigest: sha256:3b017ab6c64e$'
-stdout 'note: builds solaria/local-gitagent/reviewer:3b017ab6c64e'
+stdout '^      resolvedDigest: sha256:e1cf302cb8da$'
+stdout 'note: builds solaria/local-gitagent/reviewer:e1cf302cb8da'
 stderr 'model.effort is ignored'

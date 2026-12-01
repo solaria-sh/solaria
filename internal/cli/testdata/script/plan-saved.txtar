@@ -4,7 +4,7 @@ cd project
 
 exec solaria plan -t local -o json
 stdout '^  "format": "solaria.sh/plan/v2",$'
-stdout '^  "definitionFormat": "solaria.sh/definition/v1",$'
+stdout '^  "definitionFormat": "solaria.sh/definition/v2",$'
 stdout '^  "target": "local",$'
 stdout '^    "serial": 0$'
 stdout '"id": "Agent/writer",\n +"action": "create",\n +"after": \{\n +"specDigest": "sha256:[0-9a-f]{64}",'
@@ -74,11 +74,11 @@ exec solaria apply -t local --auto-approve
 # A plan made by another Solaria version, or for another definition
 # format, is refused.
 exec solaria plan -t local --out version.plan
-replace version.plan '"definitionFormat": "solaria.sh/definition/v1"' '"definitionFormat": "solaria.sh/definition/v0"'
+replace version.plan '"definitionFormat": "solaria.sh/definition/v2"' '"definitionFormat": "solaria.sh/definition/v0"'
 replace version.plan '"solariaVersion": "' '"solariaVersion": "v0.0.1-other'
 ! exec solaria apply version.plan
 stderr '^  - the plan was made by Solaria v0.0.1-other.*, and this is Solaria '
-stderr '^  - the plan uses definition format solaria.sh/definition/v0, and this Solaria uses solaria.sh/definition/v1$'
+stderr '^  - the plan uses definition format solaria.sh/definition/v0, and this Solaria uses solaria.sh/definition/v2$'
 
 # A newer plan format isn't guessed at.
 cp version.plan future.plan

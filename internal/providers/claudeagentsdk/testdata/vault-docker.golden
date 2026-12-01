@@ -85,8 +85,8 @@ ENTRYPOINT ["node","/opt/solaria/agent/launch.mjs"]
     "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
     "ENABLE_CLAUDEAI_MCP_SERVERS": "false",
     "SOLARIA_LOGICAL_ID": "Agent/reviewer",
-    "SOLARIA_RESOLVED_DIGEST": "sha256:d79af956d632c8cc410a0da92fc44ec735e30604beb3322ee0c733694f5e079e",
-    "SOLARIA_SPEC_DIGEST": "sha256:d79af956d632c8cc410a0da92fc44ec735e30604beb3322ee0c733694f5e079e",
+    "SOLARIA_RESOLVED_DIGEST": "sha256:a7f15f2c2e0575e77a3b0fca964bca0af4a9911d22d9f15c847d9c548885ca23",
+    "SOLARIA_SPEC_DIGEST": "sha256:a7f15f2c2e0575e77a3b0fca964bca0af4a9911d22d9f15c847d9c548885ca23",
     "SOLARIA_TARGET": "ci-docker"
   },
   "scratch": {
@@ -115,7 +115,7 @@ ENTRYPOINT ["node","/opt/solaria/agent/launch.mjs"]
   "agent": {
     "logicalId": "Agent/reviewer",
     "target": "ci-docker",
-    "resolvedDigest": "sha256:d79af956d632c8cc410a0da92fc44ec735e30604beb3322ee0c733694f5e079e"
+    "resolvedDigest": "sha256:a7f15f2c2e0575e77a3b0fca964bca0af4a9911d22d9f15c847d9c548885ca23"
   },
   "sdk": {
     "runtime": "node",
@@ -127,8 +127,8 @@ ENTRYPOINT ["node","/opt/solaria/agent/launch.mjs"]
   "options": {
     "model": "claude-sonnet-5-5",
     "tools": [
-      "Read",
-      "Bash"
+      "Bash",
+      "Read"
     ],
     "allowedTools": [
       "Bash",
@@ -165,9 +165,9 @@ ENTRYPOINT ["node","/opt/solaria/agent/launch.mjs"]
 === system-prompt.md
 You review pull requests.
 === image
-solaria/ci-docker/reviewer:b11eea69fecb for linux/amd64
+solaria/ci-docker/reviewer:918162fd6dfd for linux/amd64
 === run
-docker run --rm -i --platform linux/amd64 --memory 8g --volume "$PWD":/workspace --env GITHUB_PAT --env GIT_HOST_TOKEN --env ANTHROPIC_API_KEY solaria/ci-docker/reviewer:b11eea69fecb
+docker run --rm -i --platform linux/amd64 --memory 8g --volume "$PWD":/workspace --env GITHUB_PAT --env GIT_HOST_TOKEN --env ANTHROPIC_API_KEY solaria/ci-docker/reviewer:918162fd6dfd
 === invocation
 {
   "argv": [
@@ -187,7 +187,7 @@ docker run --rm -i --platform linux/amd64 --memory 8g --volume "$PWD":/workspace
     "GIT_HOST_TOKEN",
     "--env",
     "ANTHROPIC_API_KEY",
-    "solaria/ci-docker/reviewer:b11eea69fecb"
+    "solaria/ci-docker/reviewer:918162fd6dfd"
   ],
   "workspace": "mount",
   "workspaceAccess": "read-write",
@@ -204,10 +204,10 @@ docker run --rm -i --platform linux/amd64 --memory 8g --volume "$PWD":/workspace
 }
 === labels
 sh.solaria.logical-id=Agent/reviewer
-sh.solaria.resolved-digest=sha256:d79af956d632c8cc410a0da92fc44ec735e30604beb3322ee0c733694f5e079e
+sh.solaria.resolved-digest=sha256:a7f15f2c2e0575e77a3b0fca964bca0af4a9911d22d9f15c847d9c548885ca23
 sh.solaria.sdk-runtime=node
 sh.solaria.sdk-version=0.3.319
-sh.solaria.spec-digest=sha256:d79af956d632c8cc410a0da92fc44ec735e30604beb3322ee0c733694f5e079e
+sh.solaria.spec-digest=sha256:a7f15f2c2e0575e77a3b0fca964bca0af4a9911d22d9f15c847d9c548885ca23
 sh.solaria.target=ci-docker
 === secrets
 GITHUB_PAT,GIT_HOST_TOKEN

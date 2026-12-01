@@ -7,21 +7,20 @@ exec solaria plan -t local-gitagent
 cmp stdout ../plan.txt
 ! stderr .
 exec solaria plan -t local
-stdout 'resolvedDigest: sha256:08ffaed7b158'
+stdout 'resolvedDigest: sha256:79417a7cfe20'
 
 # What gitagent can't express fails the plan, before any host call.
 cd ../mixed
 ! exec solaria plan -t local-gitagent
 stderr 'error: Agent/hello on gitagent/docker: gitagent can narrow MCP tools only when every McpServer ref lists allowTools: docs list them and notes don''t'
-stderr 'warning: Agent/hello on gitagent/docker: web_search isn''t available on gitagent; the agent runs without it'
 ! stdout .
 
 -- plan.txt --
 Target local-gitagent (gitagent/docker)
 
   + Agent/hello
-      resolvedDigest: sha256:08ffaed7b158
-      note: builds solaria/local-gitagent/hello:08ffaed7b158 for linux/amd64 with gitagent f4a309cd600b; the first build compiles gitagent and the sandbox base, which takes several minutes
+      resolvedDigest: sha256:79417a7cfe20
+      note: builds solaria/local-gitagent/hello:79417a7cfe20 for linux/amd64 with gitagent f4a309cd600b; the first build compiles gitagent and the sandbox base, which takes several minutes
 
 Plan: 1 to create, 0 to update, 0 to replace, 0 to delete.
 -- mixed/instructions.md --
@@ -34,7 +33,7 @@ spec:
   instructions: [instructions.md]
   model: {preferred: anthropic:claude-haiku-5-5}
   tools:
-    builtin: [read, web_search]
+    builtin: {gitagent: [read_file, image_read]}
     mcp: [{ref: docs, allowTools: [search]}, {ref: notes}]
 ---
 apiVersion: solaria.sh/v1alpha1

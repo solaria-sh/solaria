@@ -24,7 +24,7 @@ Target ma-cloud (managed-agents/cloud)
   + Environment/default
 
   + Agent/hello
-      resolvedDigest: sha256:08ffaed7b158
+      resolvedDigest: sha256:79417a7cfe20
 
 Plan: 2 to create, 0 to update, 0 to replace, 0 to delete or archive.
 -- self-hosted.txt --
@@ -34,7 +34,7 @@ Target ma-self-hosted (managed-agents/self-hosted)
       note: the worker needs the environment's key in the environment variables as ANTHROPIC_ENVIRONMENT_KEY; apply creates the environment and then says how to get one
 
   + Agent/hello
-      resolvedDigest: sha256:08ffaed7b158
+      resolvedDigest: sha256:79417a7cfe20
 
 Plan: 2 to create, 0 to update, 0 to replace, 0 to delete or archive.
 -- other/instructions.md --

@@ -38,7 +38,7 @@ metadata: {name: it}
 spec:
   instructions: [role.md]
   model: {preferred: "scripted:/workspace/script.yaml"}
-  tools: {builtin: [shell]}
+  tools: {builtin: {gitagent: [exec, write_stdin]}}
   limits: {maxTurns: 5, timeout: 2m}
 ---
 apiVersion: solaria.sh/v1alpha1

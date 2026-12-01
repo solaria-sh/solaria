@@ -41,13 +41,11 @@ The same rules are in the [JSON Schema](../../schemas/v1alpha1/), which `solaria
 | `spec.inputs` | object |  | Where agents' inputs come from in this target. |
 | `spec.inputs.workspace` | object |  | The folder agents work on. |
 | `spec.inputs.workspace.path` | string |  | A folder on the machine that runs the agent, relative to this file or absolute. When omitted, it's the folder the run starts in. Only placements that run on this machine take it. |
-| `spec.inputs.repositories` | map of objects |  | Where each repository the agents declare comes from, by name. |
-| `spec.inputs.repositories.<name>.url` | string | yes | HTTPS URL of the git repository, without a user name or password in it: the credential authenticates the clone. |
-| `spec.inputs.repositories.<name>.ref` | string |  | Branch or tag to check out. When omitted, the remote's default branch. |
-| `spec.inputs.repositories.<name>.depth` | integer |  | Number of commits to clone, for a shallow clone. When omitted, the whole history. |
-| `spec.inputs.repositories.<name>.credential` | object |  | The Vault credential that authenticates the clone. It must be for the URL's host (for.gitHost), and in a vault each agent using the repository lists. Omit it for a public repository. |
-| `spec.inputs.repositories.<name>.credential.vault` | string | yes | Name of a Vault resource. |
-| `spec.inputs.repositories.<name>.credential.name` | string | yes | Name of a credential in that vault. |
+| `spec.inputs.setup` | object |  | Values for the variables of the setup steps in the Environments this target uses. |
+| `spec.inputs.setup.env` | list of objects | yes | Variables to set, each a plain value or a secret. Each one replaces the variable of that name in every setup step of every Environment this target uses, and some step must declare it. At least 1. |
+| `spec.inputs.setup.env[].name` | string | yes | Name of the header or variable. |
+| `spec.inputs.setup.env[].value` | string |  | Value, when it isn't secret. |
+| `spec.inputs.setup.env[].secretRef` | string |  | Name of a secret in the target's secret source, in UPPER_SNAKE_CASE. Its value is never stored by Solaria. Matches `^[A-Z_][A-Z0-9_]*$`. |
 | `spec.state` | object |  | Where Solaria keeps this target's state: what it deployed, and the lock that stops two applies at once. When omitted, state is a local file under .solaria/state, which suits personal targets; a shared target needs state everyone who applies it can reach. |
 | `spec.state.azureBlob` | object | yes | Keeps the state in Azure Blob Storage, as one blob per target holding the same JSON as a local state file. The lock is a lease on that blob, renewed while a command runs, so a stopped run's lock expires within a minute. Credentials come from the Azure credential chain (environment variables, workload identity, managed identity, or an Azure CLI login), never from project files; they need read and write access to blobs in the container, such as the Storage Blob Data Contributor role. |
 | `spec.state.azureBlob.account` | string | yes | The storage account's name, as in <account>.blob.core.windows.net. Matches `^[a-z0-9]+$`. |
@@ -59,12 +57,14 @@ The same rules are in the [JSON Schema](../../schemas/v1alpha1/), which `solaria
 | `spec.overrides.<name>.model.fallback` | list of strings |  | Fallback models, replacing the agent's list. Each matches `^[a-z][a-z0-9-]*:[^ ]+$`. |
 | `spec.overrides.<name>.model.effort` | `low` or `medium` or `high` or `xhigh` or `max` |  | Effort level. |
 | `spec.overrides.<name>.tools` | object |  | Tools to take away in this target. An override can only narrow the agent's tools: validate fails on one that adds a tool. |
-| `spec.overrides.<name>.tools.builtin` | list of `shell` or `read` or `write` or `edit` or `glob` or `grep` or `web_fetch` or `web_search` |  | Built-in tools to keep, out of the agent's spec.tools.builtin. Tools the agent has but this list leaves out are removed here; an empty list removes them all. Naming a tool the agent doesn't have is an error. |
+| `spec.overrides.<name>.tools.builtin` | list of strings |  | Built-in tools to keep, in this target's provider's names, out of the agent's spec.tools.builtin list for that provider. Tools the agent has but this list leaves out are removed here; an empty list removes them all. Naming a tool the agent doesn't have is an error. |
 | `spec.overrides.<name>.tools.mcp` | list of objects |  | MCP servers whose tools to narrow. Servers the agent uses but this list doesn't name are unchanged; a server the agent doesn't use is an error. |
 | `spec.overrides.<name>.tools.mcp[].ref` | string | yes | Name of an McpServer the agent references in spec.tools.mcp. |
 | `spec.overrides.<name>.tools.mcp[].allowTools` | list of strings | yes | The server's tools this agent may call here. When the agent has its own allowTools for the server, this must be a subset of it. At least 1. |
 | `spec.overrides.<name>.permissions` | object |  | Permissions to tighten in this target. |
-| `spec.overrides.<name>.permissions.ask` | list of strings |  | Tools to add to the agent's permissions.ask: a builtin name, or server/tool for an MCP tool. The agent's own entries stay. |
+| `spec.overrides.<name>.permissions.ask` | object |  | Tools to add to the agent's permissions.ask. The agent's own entries stay. |
+| `spec.overrides.<name>.permissions.ask.mcp` | list of strings |  | MCP tools, as server/tool, out of the agent's tools in this target. |
+| `spec.overrides.<name>.permissions.ask.builtin` | list of strings |  | Built-in tools, in this target's provider's names, out of the agent's tools in this target. |
 | `spec.overrides.<name>.limits` | object |  | Limits to replace. |
 | `spec.overrides.<name>.limits.maxTurns` | integer |  | Most model calls in one run. |
 | `spec.overrides.<name>.limits.timeout` | string |  | Longest a run may take, as a duration such as 30m or 1h30m. Matches `^([0-9]+(h\|m\|s))+$`. |

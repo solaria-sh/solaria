@@ -6,7 +6,7 @@ Target ma-self-hosted (managed-agents/self-hosted)
       note: the worker needs the environment's key in the environment variables as SOLARIA_TEST_ENVIRONMENT_KEY; apply creates the environment and then says how to get one
 
   + Agent/reviewer
-      resolvedDigest: sha256:e5264a3555c6
+      resolvedDigest: sha256:d37d70af88c3
 
 Plan: 2 to create, 0 to update, 0 to replace, 0 to delete or archive.
 --- apply requests
@@ -32,7 +32,7 @@ Target ma-self-hosted (managed-agents/self-hosted)
   ~ Environment/tools (the worker container isn't running)
 
   + Agent/reviewer
-      resolvedDigest: sha256:e5264a3555c6
+      resolvedDigest: sha256:d37d70af88c3
 
 Plan: 1 to create, 1 to update, 0 to replace, 0 to delete or archive.
 --- refresh requests
@@ -72,8 +72,8 @@ POST /v1/agents
     "metadata": {
       "solaria_environment": "tools",
       "solaria_logical_id": "Agent/reviewer",
-      "solaria_resolved_digest": "sha256:e5264a3555c672c006435903f3271411dd509c553a63f51150aa6433b2c49ed4",
-      "solaria_spec_digest": "sha256:e5264a3555c672c006435903f3271411dd509c553a63f51150aa6433b2c49ed4",
+      "solaria_resolved_digest": "sha256:d37d70af88c3f157c5a55958f3ab74a7b35902576f851df8cd55e0aadc18f618",
+      "solaria_spec_digest": "sha256:d37d70af88c3f157c5a55958f3ab74a7b35902576f851df8cd55e0aadc18f618",
       "solaria_target": "ma-self-hosted"
     },
     "model": {
@@ -94,6 +94,13 @@ POST /v1/agents
         "configs": [
           {
             "enabled": true,
+            "name": "bash",
+            "permission_policy": {
+              "type": "always_ask"
+            }
+          },
+          {
+            "enabled": true,
             "name": "grep",
             "permission_policy": {
               "type": "always_allow"
@@ -104,13 +111,6 @@ POST /v1/agents
             "name": "read",
             "permission_policy": {
               "type": "always_allow"
-            }
-          },
-          {
-            "enabled": true,
-            "name": "bash",
-            "permission_policy": {
-              "type": "always_ask"
             }
           },
           {
@@ -148,9 +148,9 @@ POST /v1/agents
     ]
   }
 --- docker
-build solaria/ma-self-hosted/worker:bfd0612f92a2 --platform linux/amd64
+build solaria/ma-self-hosted/worker:5a0f1bed32d7 --platform linux/amd64
 rm solaria-ma-self-hosted-worker
-run solaria-ma-self-hosted-worker solaria/ma-self-hosted/worker:bfd0612f92a2 --platform linux/amd64 --memory 4g env=map[ANTHROPIC_ENVIRONMENT_ID:env_01] secrets=[ANTHROPIC_ENVIRONMENT_KEY=*************]
+run solaria-ma-self-hosted-worker solaria/ma-self-hosted/worker:5a0f1bed32d7 --platform linux/amd64 --memory 4g env=map[ANTHROPIC_ENVIRONMENT_ID:env_01] secrets=[ANTHROPIC_ENVIRONMENT_KEY=*************]
 
 ### unchanged
 --- plan
@@ -186,9 +186,9 @@ POST /v1/environments/env_01
     "name": "ma-self-hosted"
   }
 --- docker
-build solaria/ma-self-hosted/worker:bfd0612f92a2 --platform linux/amd64
+build solaria/ma-self-hosted/worker:5a0f1bed32d7 --platform linux/amd64
 rm solaria-ma-self-hosted-worker
-run solaria-ma-self-hosted-worker solaria/ma-self-hosted/worker:bfd0612f92a2 --platform linux/amd64 --memory 4g env=map[ANTHROPIC_ENVIRONMENT_ID:env_01] secrets=[ANTHROPIC_ENVIRONMENT_KEY=*************]
+run solaria-ma-self-hosted-worker solaria/ma-self-hosted/worker:5a0f1bed32d7 --platform linux/amd64 --memory 4g env=map[ANTHROPIC_ENVIRONMENT_ID:env_01] secrets=[ANTHROPIC_ENVIRONMENT_KEY=*************]
 
 ### destroy
 --- plan
@@ -212,5 +212,5 @@ DELETE /v1/skills/skill_03
 DELETE /v1/environments/env_01
 --- docker
 rm solaria-ma-self-hosted-worker
-rmi solaria/ma-self-hosted/worker:bfd0612f92a2
+rmi solaria/ma-self-hosted/worker:5a0f1bed32d7
 

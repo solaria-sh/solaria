@@ -12,7 +12,7 @@ spec:
     preferred: anthropic:claude-sonnet-5-5
     effort: high
   tools:
-    builtin: [shell, read]
+    builtin: {gitagent: [exec, write_stdin, read_file, image_read], managed-agents: [bash, read]}
     mcp:
       - ref: deepwiki
         allowTools: [ask_question, read_wiki_contents]

@@ -2,11 +2,9 @@ package engine
 
 import (
 	"fmt"
-	"net/url"
 	"slices"
 	"strings"
 
-	"github.com/solaria-sh/solaria/internal/api/v1alpha1"
 	"github.com/solaria-sh/solaria/internal/diag"
 	"github.com/solaria-sh/solaria/internal/provider"
 	"github.com/solaria-sh/solaria/internal/resolve"
@@ -65,23 +63,12 @@ func checkCapabilities(a *resolve.Agent, caps provider.Capabilities, file, envFi
 			errorf("spec.inputs.workspace.path names a folder on this machine, and this host's runs don't work on one (ADR 0017)")
 		}
 	}
-	if len(d.Repositories) > 0 && d.ReadOnlyWorkspace() {
-		errorf("repositories are cloned into the workspace, which is read-only; keep the workspace read-write and make the repositories read-only instead (ADR 0017)")
-	}
-	for _, r := range a.Repositories() {
-		switch caps.Repositories {
-		case provider.RepositoriesClone:
-		case provider.RepositoriesGitHub:
-			if h := urlHost(r.URL); h != "github.com" {
-				errorf("repository %s is on %s, and this host only attaches GitHub repositories, which its sessions clone themselves (ADR 0017)", r.Name, h)
-				continue
-			}
-		default:
-			errorf("repository %s can't be cloned here: nothing runs before this host's runs to clone it (ADR 0017)", r.Name)
-			continue
-		}
-		if r.Access == v1alpha1.AccessReadOnly && !caps.ReadOnlyRepositories {
-			errorf("repository %s is read-only, and this host can't keep its clone from being written (ADR 0017)", r.Name)
+	if a.Sandbox != nil && len(a.Sandbox.Setup) > 0 {
+		switch {
+		case !caps.Setup:
+			envErrorf("spec.setup can't run here: no Solaria code runs before this host's runs (ADR 0022)")
+		case d.ReadOnlyWorkspace() && caps.LocalWorkspace && !caps.SetupBeforeSandbox:
+			errorf("workspace.access is read-only, and spec.setup runs inside this host's sandbox, so it couldn't prepare the workspace; use the process placement with spec.isolation: srt, or a read-write workspace (ADR 0022)")
 		}
 	}
 	if sb := a.Sandbox; sb != nil && sb.Isolation != "" && !slices.Contains(caps.Isolation, sb.Isolation) {
@@ -90,8 +77,15 @@ func checkCapabilities(a *resolve.Agent, caps provider.Capabilities, file, envFi
 	if d.Output != nil && !caps.OutputSchema {
 		errorf("spec.output.schema can't be enforced here; this host doesn't support output schemas (ADR 0019)")
 	}
-	if len(d.Permissions.Ask) > 0 && !caps.Approvals {
-		warnf("this host can't ask for approval in unattended runs, so %s will be denied", strings.Join(d.Permissions.Ask, ", "))
+	// An agent that lists built-in tools for other providers but not this
+	// one has likely forgotten this host's list (ADR 0023). One with no
+	// lists at all uses no built-in tools anywhere.
+	if _, ok := d.Tools.BuiltinFor(a.Provider); !ok && len(d.Tools.Builtin) > 0 {
+		warnf("spec.tools.builtin lists %s but not %s, so this agent gets no built-in tools here; add a %s list, or [] for none (ADR 0023)",
+			strings.Join(sortedKeys(d.Tools.Builtin), ", "), a.Provider, a.Provider)
+	}
+	if asked := slices.Concat(d.Permissions.Ask.Builtin[a.Provider], d.Permissions.Ask.MCP); len(asked) > 0 && !caps.Approvals {
+		warnf("this host can't ask for approval in unattended runs, so %s will be denied", strings.Join(asked, ", "))
 	}
 	// Limits are budgets, not access, so one the host can't enforce only
 	// warns (ADR 0004).
@@ -139,13 +133,4 @@ func sortedKeys[V any](m map[string]V) []string {
 	}
 	slices.Sort(keys)
 	return keys
-}
-
-// urlHost is a URL's host name, lowercased, or "" when it doesn't parse.
-func urlHost(raw string) string {
-	u, err := url.Parse(raw)
-	if err != nil {
-		return ""
-	}
-	return strings.ToLower(u.Hostname())
 }

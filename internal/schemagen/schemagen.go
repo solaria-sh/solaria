@@ -134,8 +134,18 @@ func mapNamedTypes(t reflect.Type) *jsonschema.Schema {
 		return &jsonschema.Schema{Type: "string", Pattern: modelPattern}
 	case reflect.TypeFor[v1alpha1.Effort]():
 		return enum(v1alpha1.EffortLow, v1alpha1.EffortMedium, v1alpha1.EffortHigh, v1alpha1.EffortXHigh, v1alpha1.EffortMax)
-	case reflect.TypeFor[v1alpha1.BuiltinTool]():
-		return enum(v1alpha1.BuiltinTools...)
+	case reflect.TypeFor[v1alpha1.BuiltinTools]():
+		// Keys are provider names; validate checks each name against its
+		// provider's list (ADR 0023).
+		return &jsonschema.Schema{
+			Type:          "object",
+			PropertyNames: &jsonschema.Schema{Pattern: namePattern},
+			AdditionalProperties: &jsonschema.Schema{
+				Type:        "array",
+				Items:       &jsonschema.Schema{Type: "string", MinLength: ptr(uint64(1))},
+				UniqueItems: true,
+			},
+		}
 	case reflect.TypeFor[v1alpha1.NetworkMode]():
 		return enum(v1alpha1.NetworkLimited, v1alpha1.NetworkUnrestricted)
 	case reflect.TypeFor[v1alpha1.Access]():
@@ -190,16 +200,6 @@ func extend(s *jsonschema.Schema, kind string) {
 			p.PropertyNames = &jsonschema.Schema{Pattern: namePattern}
 		}
 	}
-	if d := s.Definitions["InputsSpec"]; d != nil {
-		if p, ok := d.Properties.Get("repositories"); ok {
-			p.PropertyNames = &jsonschema.Schema{Pattern: namePattern}
-		}
-	}
-	if d := s.Definitions["CredentialTarget"]; d != nil {
-		if p, ok := d.Properties.Get("gitHost"); ok {
-			p.Pattern = hostPattern
-		}
-	}
 	if d := s.Definitions["NetworkSpec"]; d != nil {
 		if p, ok := d.Properties.Get("allow"); ok {
 			p.Items = &jsonschema.Schema{Type: "string", Pattern: `^(\*\.)?` + hostPattern[1:]}
@@ -209,10 +209,13 @@ func extend(s *jsonschema.Schema, kind string) {
 		d.AnyOf = []*jsonschema.Schema{{Required: []string{"packages"}}, {Required: []string{"remotes"}}}
 	}
 	if d := s.Definitions["CredentialTarget"]; d != nil {
-		d.OneOf = []*jsonschema.Schema{{Required: []string{"mcpServer"}}, {Required: []string{"env"}}, {Required: []string{"gitHost"}}}
+		d.OneOf = []*jsonschema.Schema{{Required: []string{"mcpServer"}}, {Required: []string{"env"}}}
 	}
 	if d := s.Definitions["KeyValue"]; d != nil {
 		d.OneOf = []*jsonschema.Schema{{Required: []string{"value"}}, {Required: []string{"secretRef"}}}
+	}
+	if d := s.Definitions["SetupVar"]; d != nil {
+		d.Not = &jsonschema.Schema{Required: []string{"value", "secretRef"}}
 	}
 	// OutputSchema decodes from a string or an object, which reflection
 	// can't see.

@@ -1,0 +1,154 @@
+# Built-in tools are each host's own names, listed per provider (ADR 0023).
+
+# A target whose provider has no list gets no built-in tools, and plan
+# warns, since the agent lists tools for other providers. [] is quiet.
+cd p
+exec solaria validate
+exec solaria plan -t forgot
+stderr '^agent.yaml: warning: Agent/reviewer on stub/file: spec.tools.builtin lists claude-agent-sdk, managed-agents but not stub, so this agent gets no built-in tools here; add a stub list, or \[\] for none \(ADR 0023\)$'
+cp ../variants/none.txt agent.yaml
+exec solaria plan -t forgot
+! stderr 'spec.tools.builtin'
+
+# An agent with no lists at all uses no built-in tools anywhere: no warning.
+cp ../variants/mcp-only.txt agent.yaml
+exec solaria plan -t forgot
+! stderr 'spec.tools.builtin'
+
+# Every provider's list is part of the digest, so an agent has one digest
+# in every target, and changing one host's list changes it everywhere.
+cp ../variants/listed.txt agent.yaml
+exec solaria digest -t forgot
+cp stdout ../before.txt
+exec solaria digest -t cloud
+cmp stdout ../before.txt
+cp ../variants/listed-changed.txt agent.yaml
+exec solaria digest -t forgot
+! cmp stdout ../before.txt
+
+# A target narrows in its own provider's names, and asks for approval the
+# same way.
+cp ../variants/listed.txt agent.yaml
+cp ../variants/narrow.txt forgot.yaml
+exec solaria validate
+exec solaria apply -t forgot --auto-approve
+grep '"stub": \[\s*"read"\s*\]' .solaria/stub/forgot/reviewer.json
+grep '"claude-agent-sdk": \[\s*"Bash",\s*"Read"\s*\]' .solaria/stub/forgot/reviewer.json
+grep '"ask": \{\s*"mcp": \[\],\s*"builtin": \{\s*"stub": \[\s*"read"' .solaria/stub/forgot/reviewer.json
+
+# The old shapes fail to load, and the error says what to write.
+cd ../old
+! exec solaria validate
+stdout '^agent.yaml:8:5: error: spec.tools.builtin is now keyed by provider, in each host''s own names \(ADR 0023\); for \[shell, read, glob\] write \{claude-agent-sdk: \[Bash, Read, Glob\], managed-agents: \[bash, read, glob\], gitagent: \[exec, write_stdin, read_file, image_read\]\}, keeping the providers this agent deploys to \(gitagent has no tool for glob\)$'
+stdout '^ask.yaml:8:5: error: spec.permissions.ask is now split into mcp and builtin, and builtin is keyed by provider \(ADR 0023\); write \{mcp: \[docs/search\], builtin: \{claude-agent-sdk: \[Bash\], managed-agents: \[bash\], gitagent: \[exec, write_stdin\]\}\}$'
+stdout '^target.yaml:10:9: error: spec.overrides.reviewer.permissions.ask is now split into mcp and builtin, with built-in tools in this target''s provider''s names \(ADR 0023\); write \{builtin: \[bash\]\}$'
+
+-- p/agent.yaml --
+apiVersion: solaria.sh/v1alpha1
+kind: Agent
+metadata: {name: reviewer}
+spec:
+  instructions: [role.md]
+  model: {preferred: "anthropic:claude-sonnet-5-5"}
+  tools:
+    builtin:
+      claude-agent-sdk: [Bash, Read, TodoWrite]
+      managed-agents: [bash, read]
+-- variants/none.txt --
+apiVersion: solaria.sh/v1alpha1
+kind: Agent
+metadata: {name: reviewer}
+spec:
+  instructions: [role.md]
+  model: {preferred: "anthropic:claude-sonnet-5-5"}
+  tools:
+    builtin:
+      claude-agent-sdk: [Bash, Read, TodoWrite]
+      stub: []
+-- variants/mcp-only.txt --
+apiVersion: solaria.sh/v1alpha1
+kind: Agent
+metadata: {name: reviewer}
+spec:
+  instructions: [role.md]
+  model: {preferred: "anthropic:claude-sonnet-5-5"}
+-- variants/listed.txt --
+apiVersion: solaria.sh/v1alpha1
+kind: Agent
+metadata: {name: reviewer}
+spec:
+  instructions: [role.md]
+  model: {preferred: "anthropic:claude-sonnet-5-5"}
+  tools:
+    builtin:
+      claude-agent-sdk: [Bash, Read]
+      stub: [shell, read]
+-- variants/listed-changed.txt --
+apiVersion: solaria.sh/v1alpha1
+kind: Agent
+metadata: {name: reviewer}
+spec:
+  instructions: [role.md]
+  model: {preferred: "anthropic:claude-sonnet-5-5"}
+  tools:
+    builtin:
+      claude-agent-sdk: [Bash, Read, TodoWrite]
+      stub: [shell, read]
+-- p/role.md --
+You review pull requests.
+-- p/forgot.yaml --
+apiVersion: solaria.sh/v1alpha1
+kind: Target
+metadata: {name: forgot}
+spec:
+  provider: stub
+  placement: file
+-- p/cloud.yaml --
+apiVersion: solaria.sh/v1alpha1
+kind: Target
+metadata: {name: cloud}
+spec:
+  provider: managed-agents
+  placement: cloud
+-- variants/narrow.txt --
+apiVersion: solaria.sh/v1alpha1
+kind: Target
+metadata: {name: forgot}
+spec:
+  provider: stub
+  placement: file
+  overrides:
+    reviewer:
+      tools: {builtin: [read]}
+      permissions: {ask: {builtin: [read]}}
+-- old/agent.yaml --
+apiVersion: solaria.sh/v1alpha1
+kind: Agent
+metadata: {name: reviewer}
+spec:
+  instructions: [role.md]
+  model: {preferred: "anthropic:claude-sonnet-5-5"}
+  tools:
+    builtin: [shell, read, glob]
+-- old/ask.yaml --
+apiVersion: solaria.sh/v1alpha1
+kind: Agent
+metadata: {name: asker}
+spec:
+  instructions: [role.md]
+  model: {preferred: "anthropic:claude-sonnet-5-5"}
+  permissions:
+    ask: [shell, docs/search]
+-- old/target.yaml --
+apiVersion: solaria.sh/v1alpha1
+kind: Target
+metadata: {name: cloud}
+spec:
+  provider: managed-agents
+  placement: cloud
+  overrides:
+    reviewer:
+      permissions:
+        ask: [shell]
+-- old/role.md --
+You review pull requests.

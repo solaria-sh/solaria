@@ -8,7 +8,7 @@ agent.yaml:4:9: error: metadata.name: "Reviewer" is not a valid name: use lowerc
 agent.yaml:6:17: error: spec.instructions: needs at least 1 item
 agent.yaml:8:16: error: spec.model.preferred: "claude-sonnet" is not provider:model, such as anthropic:claude-sonnet-5-5
 agent.yaml:9:13: error: spec.model.effort: value must be one of 'low', 'medium', 'high', 'xhigh', 'max'
-agent.yaml:11:22: error: spec.tools.builtin[1]: value must be one of 'shell', 'read', 'write', 'edit', 'glob', 'grep', 'web_fetch', 'web_search'
+agent.yaml:11:33: error: spec.tools.builtin.claude-agent-sdk: items at 0 and 1 are equal
 agent.yaml:12:3: error: spec: unknown field "limts"; did you mean "limits"?
 agent.yaml:13:21: error: spec.limits.timeout: "30 minutes" is not a duration such as 30m or 1h30m
 agent.yaml:19:3: error: spec: missing required field "model"
@@ -26,7 +26,7 @@ spec:
     preferred: claude-sonnet
     effort: hgh
   tools:
-    builtin: [shell, bash]
+    builtin: {claude-agent-sdk: [Bash, Bash]}
   limts: {maxTurns: 3}
   limits: {timeout: 30 minutes}
 ---

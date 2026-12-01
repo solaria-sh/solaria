@@ -33,8 +33,12 @@ type bundle struct {
 	// Solaria's launcher are in it as well as the definition. Its first 12
 	// hex digits name the bundle's directory.
 	BuildDigest string
+	// SetupDigest identifies the setup steps the launcher runs, with the
+	// target's values and the names of their secrets; "" when there are
+	// none.
+	SetupDigest string
 	// Secrets are the names of the secrets the launcher reads: those the
-	// run is given, and those that authenticate its clones.
+	// run is given, and those its setup steps use.
 	Secrets []string
 	// Dotenv is the absolute path of the dotenv file the secrets come
 	// from, when the target has one.
@@ -276,7 +280,7 @@ func (r *renderer) render() error {
 	// The caller supplies secrets by their own names, including those a
 	// Vault credential gives the run under another (iso.SecretEnv); the
 	// prelude renames them.
-	b.Secrets = slices.Compact(slices.Sorted(slices.Values(append(a.SecretRefs(), a.CloneSecretRefs()...))))
+	b.Secrets = slices.Compact(slices.Sorted(slices.Values(append(a.SecretRefs(), a.SetupSecretRefs()...))))
 	b.Files[isolationFile] = iso.JSON()
 
 	switch b.Runtime {
@@ -301,6 +305,11 @@ func (r *renderer) render() error {
 		files[p] = digest.Bytes(c)
 	}
 	var err error
+	if steps := a.Setup(); len(steps) > 0 {
+		if b.SetupDigest, err = digest.Of(steps); err != nil {
+			return err
+		}
+	}
 	if r.docker() {
 		// The platform isn't in any file, but it's a different image.
 		b.BuildDigest, err = digest.Of(map[string]any{"files": files, "platform": r.platform})
@@ -379,18 +388,6 @@ func (r *renderer) settings() {
 // versionPattern is an exact version, as npm and pip both write it.
 var versionPattern = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+([-.+]?[0-9A-Za-z][0-9A-Za-z.+-]*)?$`)
 
-// builtinTools maps Solaria's built-in tools to Claude Code's.
-var builtinTools = map[string]string{
-	"shell":      "Bash",
-	"read":       "Read",
-	"write":      "Write",
-	"edit":       "Edit",
-	"glob":       "Glob",
-	"grep":       "Grep",
-	"web_fetch":  "WebFetch",
-	"web_search": "WebSearch",
-}
-
 // options maps the definition to the SDK's options.
 //
 // tools is the exact list of built-in tools the agent sees. allowedTools
@@ -438,28 +435,25 @@ func (r *renderer) options() sdkOptions {
 		// works in its workspace, so ./** is the workspace.
 		o.DisallowedTools = append(o.DisallowedTools, "Edit(./**)")
 	}
-	for _, repo := range d.Repositories {
-		if repo.Access == v1alpha1.AccessReadOnly {
-			// The same for a read-only clone, which srt keeps unwritten.
-			o.DisallowedTools = append(o.DisallowedTools, "Edit(./repositories/"+repo.Name+"/**)")
-		}
-	}
+	// The card names Claude Code's own tools (ADR 0023); validate checked
+	// them against BuiltinTools.
 	asked := map[string]bool{}
-	for _, t := range d.Permissions.Ask {
-		if server, tool, ok := strings.Cut(t, "/"); ok {
-			asked[mcpTool(server, tool)] = true
-			o.DisallowedTools = append(o.DisallowedTools, mcpTool(server, tool))
-		} else if name, ok := builtinTools[t]; ok {
-			asked[name] = true
-			o.DisallowedTools = append(o.DisallowedTools, name)
-		}
+	for _, t := range d.Permissions.Ask.MCP {
+		server, tool, _ := strings.Cut(t, "/")
+		asked[mcpTool(server, tool)] = true
+		o.DisallowedTools = append(o.DisallowedTools, mcpTool(server, tool))
 	}
-	for _, t := range d.Tools.Builtin {
-		if name, ok := builtinTools[t]; ok && !asked[name] {
+	for _, name := range d.Permissions.Ask.Builtin[Name] {
+		asked[name] = true
+		o.DisallowedTools = append(o.DisallowedTools, name)
+	}
+	builtin, _ := d.Tools.BuiltinFor(Name)
+	for _, name := range builtin {
+		if !asked[name] {
 			o.Tools = append(o.Tools, name)
 		}
 	}
-	if len(d.Skills) > 0 {
+	if len(d.Skills) > 0 && !slices.Contains(o.Tools, "Skill") {
 		o.Tools = append(o.Tools, "Skill")
 		for _, name := range slices.Sorted(maps.Keys(d.Skills)) {
 			o.Skills = append(o.Skills, r.a.Name+":"+name)
