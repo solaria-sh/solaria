@@ -41,7 +41,7 @@ spec:
   model:
     preferred: anthropic:claude-haiku-5-5
   tools:
-    builtin: [read]
+    builtin: {claude-agent-sdk: [Read], gitagent: [read_file, image_read], managed-agents: [read], stub: [read]}
   limits: {maxTurns: 5}
 ---
 apiVersion: solaria.sh/v1alpha1

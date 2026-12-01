@@ -15,6 +15,10 @@ spec:
 
 Each agent becomes a JSON file under `.solaria/stub/<target>/`, holding its resolved definition. Editing or deleting one of those files simulates a change made outside Solaria: the next plan reports drift, or a deleted object to create again.
 
+## Built-in tools
+
+The stub has no real tools, so it accepts a made-up set in `tools.builtin.stub`: `edit`, `glob`, `grep`, `read`, `shell`, `web_fetch`, `web_search` and `write` ([ADR 0023](../adr/0023-provider-native-builtin-tools.md)).
+
 ## Capabilities
 
 `stub` accepts every model, MCP transport and sandbox form, and supports fallback models, approvals and output schemas. Destroy deletes the files.

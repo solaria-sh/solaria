@@ -57,8 +57,8 @@
     "ENABLE_CLAUDEAI_MCP_SERVERS": "false",
     "NODE_USE_ENV_PROXY": "1",
     "SOLARIA_LOGICAL_ID": "Agent/builder",
-    "SOLARIA_RESOLVED_DIGEST": "sha256:07a5d4bd2ec3b91daf8b5a17b0397f9074ee41cd28bf6f46d271a32965ed8688",
-    "SOLARIA_SPEC_DIGEST": "sha256:07a5d4bd2ec3b91daf8b5a17b0397f9074ee41cd28bf6f46d271a32965ed8688",
+    "SOLARIA_RESOLVED_DIGEST": "sha256:ea9edb775b75ebe7eaf7a5c4a27ad55a0be535ad9f50bd920c9d8a473f97972a",
+    "SOLARIA_SPEC_DIGEST": "sha256:ea9edb775b75ebe7eaf7a5c4a27ad55a0be535ad9f50bd920c9d8a473f97972a",
     "SOLARIA_TARGET": "ci-srt"
   },
   "scratch": {
@@ -88,7 +88,7 @@
   "agent": {
     "logicalId": "Agent/builder",
     "target": "ci-srt",
-    "resolvedDigest": "sha256:07a5d4bd2ec3b91daf8b5a17b0397f9074ee41cd28bf6f46d271a32965ed8688"
+    "resolvedDigest": "sha256:ea9edb775b75ebe7eaf7a5c4a27ad55a0be535ad9f50bd920c9d8a473f97972a"
   },
   "sdk": {
     "runtime": "node",
@@ -101,9 +101,9 @@
   "options": {
     "model": "claude-sonnet-5-5",
     "tools": [
+      "Bash",
       "Edit",
-      "Read",
-      "Bash"
+      "Read"
     ],
     "allowedTools": [
       "Bash",

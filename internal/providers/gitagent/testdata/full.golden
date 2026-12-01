@@ -54,7 +54,7 @@ ENV HOME=/root
 WORKDIR /workspace
 ENTRYPOINT ["gitagent","--allowed-tools","apply_patch,docs__search,github__get_pull_request,image_read,read_file,skill,str_replace,todo"]
 === home/.gitagent/gitagent.yaml
-# Rendered by Solaria from Agent/reviewer (sha256:041f835f4aa323514fdc8c9aef978e66b7ec2094382a759093ae81600430dd54).
+# Rendered by Solaria from Agent/reviewer (sha256:3d3069e6d59a573315a60b3a469f967fd09f455cdf41a608d64ac7f543956e87).
 # Change the card and run solaria apply instead of editing this file.
 model: anthropic:claude-sonnet-5-5
 fallback_models:
@@ -96,9 +96,9 @@ Label each issue.
 one
 two
 === image
-solaria/local-gitagent/reviewer:041f835f4aa3
+solaria/local-gitagent/reviewer:3d3069e6d59a
 === run
-docker run --rm --platform linux/arm64 --memory 4g --volume "$PWD":/workspace --env-file $ROOT/.env --env ANTHROPIC_API_KEY --env OPENAI_API_KEY --env SOLARIA_LOGICAL_ID=Agent/reviewer --env SOLARIA_RESOLVED_DIGEST=sha256:041f835f4aa323514fdc8c9aef978e66b7ec2094382a759093ae81600430dd54 --env SOLARIA_SPEC_DIGEST=sha256:041f835f4aa323514fdc8c9aef978e66b7ec2094382a759093ae81600430dd54 --env SOLARIA_TARGET=local-gitagent --env OTEL_EXPORTER_OTLP_ENDPOINT=http://host.docker.internal:4318 --env OTEL_SERVICE_NAME=reviewer --env OTEL_EXPORTER_OTLP_HEADERS=x-tenant=acme --env OTEL_RESOURCE_ATTRIBUTES=gen_ai.agent.id=solaria/local-gitagent/reviewer,gen_ai.agent.name=reviewer,gen_ai.agent.version=sha256:041f835f4aa323514fdc8c9aef978e66b7ec2094382a759093ae81600430dd54,service.version=sha256:041f835f4aa323514fdc8c9aef978e66b7ec2094382a759093ae81600430dd54,solaria.agent.spec_digest=sha256:041f835f4aa323514fdc8c9aef978e66b7ec2094382a759093ae81600430dd54,solaria.target=local-gitagent,service.namespace=platform solaria/local-gitagent/reviewer:041f835f4aa3
+docker run --rm --platform linux/arm64 --memory 4g --volume "$PWD":/workspace --env-file $ROOT/.env --env ANTHROPIC_API_KEY --env OPENAI_API_KEY --env SOLARIA_LOGICAL_ID=Agent/reviewer --env SOLARIA_RESOLVED_DIGEST=sha256:3d3069e6d59a573315a60b3a469f967fd09f455cdf41a608d64ac7f543956e87 --env SOLARIA_SPEC_DIGEST=sha256:3d3069e6d59a573315a60b3a469f967fd09f455cdf41a608d64ac7f543956e87 --env SOLARIA_TARGET=local-gitagent --env OTEL_EXPORTER_OTLP_ENDPOINT=http://host.docker.internal:4318 --env OTEL_SERVICE_NAME=reviewer --env OTEL_EXPORTER_OTLP_HEADERS=x-tenant=acme --env OTEL_RESOURCE_ATTRIBUTES=gen_ai.agent.id=solaria/local-gitagent/reviewer,gen_ai.agent.name=reviewer,gen_ai.agent.version=sha256:3d3069e6d59a573315a60b3a469f967fd09f455cdf41a608d64ac7f543956e87,service.version=sha256:3d3069e6d59a573315a60b3a469f967fd09f455cdf41a608d64ac7f543956e87,solaria.agent.spec_digest=sha256:3d3069e6d59a573315a60b3a469f967fd09f455cdf41a608d64ac7f543956e87,solaria.target=local-gitagent,service.namespace=platform solaria/local-gitagent/reviewer:3d3069e6d59a
 === invocation
 {
   "argv": [
@@ -120,9 +120,9 @@ docker run --rm --platform linux/arm64 --memory 4g --volume "$PWD":/workspace --
     "--env",
     "SOLARIA_LOGICAL_ID=Agent/reviewer",
     "--env",
-    "SOLARIA_RESOLVED_DIGEST=sha256:041f835f4aa323514fdc8c9aef978e66b7ec2094382a759093ae81600430dd54",
+    "SOLARIA_RESOLVED_DIGEST=sha256:3d3069e6d59a573315a60b3a469f967fd09f455cdf41a608d64ac7f543956e87",
     "--env",
-    "SOLARIA_SPEC_DIGEST=sha256:041f835f4aa323514fdc8c9aef978e66b7ec2094382a759093ae81600430dd54",
+    "SOLARIA_SPEC_DIGEST=sha256:3d3069e6d59a573315a60b3a469f967fd09f455cdf41a608d64ac7f543956e87",
     "--env",
     "SOLARIA_TARGET=local-gitagent",
     "--env",
@@ -132,8 +132,8 @@ docker run --rm --platform linux/arm64 --memory 4g --volume "$PWD":/workspace --
     "--env",
     "OTEL_EXPORTER_OTLP_HEADERS=x-tenant=acme",
     "--env",
-    "OTEL_RESOURCE_ATTRIBUTES=gen_ai.agent.id=solaria/local-gitagent/reviewer,gen_ai.agent.name=reviewer,gen_ai.agent.version=sha256:041f835f4aa323514fdc8c9aef978e66b7ec2094382a759093ae81600430dd54,service.version=sha256:041f835f4aa323514fdc8c9aef978e66b7ec2094382a759093ae81600430dd54,solaria.agent.spec_digest=sha256:041f835f4aa323514fdc8c9aef978e66b7ec2094382a759093ae81600430dd54,solaria.target=local-gitagent,service.namespace=platform",
-    "solaria/local-gitagent/reviewer:041f835f4aa3"
+    "OTEL_RESOURCE_ATTRIBUTES=gen_ai.agent.id=solaria/local-gitagent/reviewer,gen_ai.agent.name=reviewer,gen_ai.agent.version=sha256:3d3069e6d59a573315a60b3a469f967fd09f455cdf41a608d64ac7f543956e87,service.version=sha256:3d3069e6d59a573315a60b3a469f967fd09f455cdf41a608d64ac7f543956e87,solaria.agent.spec_digest=sha256:3d3069e6d59a573315a60b3a469f967fd09f455cdf41a608d64ac7f543956e87,solaria.target=local-gitagent,service.namespace=platform",
+    "solaria/local-gitagent/reviewer:3d3069e6d59a"
   ],
   "workspace": "mount",
   "workspaceAccess": "read-write",
@@ -151,8 +151,7 @@ docker run --rm --platform linux/arm64 --memory 4g --volume "$PWD":/workspace --
 org.opencontainers.image.description=Reviews pull requests.
 sh.solaria.gitagent-commit=0123456789abcdef0123456789abcdef01234567
 sh.solaria.logical-id=Agent/reviewer
-sh.solaria.resolved-digest=sha256:041f835f4aa323514fdc8c9aef978e66b7ec2094382a759093ae81600430dd54
-sh.solaria.spec-digest=sha256:041f835f4aa323514fdc8c9aef978e66b7ec2094382a759093ae81600430dd54
+sh.solaria.resolved-digest=sha256:3d3069e6d59a573315a60b3a469f967fd09f455cdf41a608d64ac7f543956e87
+sh.solaria.spec-digest=sha256:3d3069e6d59a573315a60b3a469f967fd09f455cdf41a608d64ac7f543956e87
 sh.solaria.target=local-gitagent
 === diagnostics
-warning: Agent/reviewer on gitagent/docker: grep has no gitagent tool of its own; the agent can do it through shell

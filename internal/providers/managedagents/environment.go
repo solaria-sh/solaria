@@ -124,7 +124,7 @@ func (p *Provider) ValidateEnvironment(_ context.Context, e *provider.Environmen
 	if limited {
 		var web []string
 		for _, a := range e.Agents {
-			if slices.ContainsFunc(a.Definition.Tools.Builtin, func(t string) bool { return t == "web_fetch" || t == "web_search" }) {
+			if builtin, _ := a.Definition.Tools.BuiltinFor(Name); slices.ContainsFunc(builtin, func(t string) bool { return t == "web_fetch" || t == "web_search" }) {
 				web = append(web, a.Name)
 			}
 		}

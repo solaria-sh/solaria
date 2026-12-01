@@ -34,13 +34,17 @@ spec:
     fallback: [anthropic:claude-haiku-5-5, openai:gpt-6-astra]
     effort: high
   tools:
-    builtin: [shell, read, grep]
+    builtin:
+      managed-agents: [bash, read, grep]
+      gitagent: [exec, read_file]
     mcp:
       - ref: git-host
         allowTools: [get_pull_request, add_comment]
   skills: [skills/review-rubric]
   permissions:
-    ask: [shell, git-host/add_comment]
+    ask:
+      mcp: [git-host/add_comment]
+      builtin: {managed-agents: [bash]}
   limits: {maxTurns: 40, timeout: 90m}
   providers:
     managed-agents: {inference_geo: us, speed: standard}
@@ -239,29 +243,35 @@ func TestNarrowingOverride(t *testing.T) {
         builtin: [read, grep]
         mcp: [{ref: git-host, allowTools: [get_pull_request]}]
       permissions:
-        ask: [grep]
+        ask: {builtin: [grep]}
 `
 	all := resolveAll(t, files)
 	cloud := find(t, all["cloud"], "reviewer")
 	d := cloud.Definition
-	if got := strings.Join(d.Tools.Builtin, ","); got != "grep,read" {
+	if got := strings.Join(d.Tools.Builtin["managed-agents"], ","); got != "grep,read" {
 		t.Errorf("builtin = %s, want grep,read", got)
+	}
+	if got := strings.Join(d.Tools.Builtin["gitagent"], ","); got != "exec,read_file" {
+		t.Errorf("gitagent builtin = %s, want the agent's own: an override narrows only its target's provider", got)
 	}
 	if got := strings.Join(d.Tools.MCP["git-host"].AllowTools, ","); got != "get_pull_request" {
 		t.Errorf("git-host allowTools = %s, want get_pull_request", got)
 	}
-	// shell and git-host/add_comment are gone here, so asking for them is
+	// bash and git-host/add_comment are gone here, so asking for them is
 	// dropped; grep is added.
-	if got := strings.Join(d.Permissions.Ask, ","); got != "grep" {
-		t.Errorf("ask = %s, want grep", got)
+	if got := strings.Join(d.Permissions.Ask.Builtin["managed-agents"], ","); got != "grep" {
+		t.Errorf("ask.builtin = %s, want grep", got)
+	}
+	if len(d.Permissions.Ask.MCP) != 0 {
+		t.Errorf("ask.mcp = %v, want none: add_comment was removed", d.Permissions.Ask.MCP)
 	}
 	if cloud.ResolvedDigest == cloud.SpecDigest {
 		t.Error("narrowing didn't change resolvedDigest")
 	}
 
 	local := find(t, all["local"], "reviewer").Definition
-	if got := strings.Join(local.Tools.Builtin, ","); got != "grep,read,shell" {
-		t.Errorf("local builtin = %s, want the agent's own grep,read,shell", got)
+	if got := strings.Join(local.Tools.Builtin["managed-agents"], ","); got != "bash,grep,read" {
+		t.Errorf("local builtin = %s, want the agent's own bash,grep,read", got)
 	}
 	if got := strings.Join(local.Tools.MCP["git-host"].AllowTools, ","); got != "add_comment,get_pull_request" {
 		t.Errorf("local git-host allowTools = %s, want the agent's own", got)
@@ -274,7 +284,7 @@ func TestNarrowingOverride(t *testing.T) {
 func TestNarrowingRemovesAll(t *testing.T) {
 	files := maps.Clone(project)
 	files["agents.yaml"] = strings.Replace(files["agents.yaml"], "        allowTools: [get_pull_request, add_comment]\n", "", 1)
-	files["agents.yaml"] = strings.Replace(files["agents.yaml"], "ask: [shell, git-host/add_comment]", "ask: [shell]", 1)
+	files["agents.yaml"] = strings.Replace(files["agents.yaml"], "      mcp: [git-host/add_comment]\n", "", 1)
 	files["environments.yaml"] += `  overrides:
     reviewer:
       tools:
@@ -282,14 +292,14 @@ func TestNarrowingRemovesAll(t *testing.T) {
         mcp: [{ref: git-host, allowTools: [list_files]}]
 `
 	d := find(t, resolveAll(t, files)["cloud"], "reviewer").Definition
-	if len(d.Tools.Builtin) != 0 {
-		t.Errorf("builtin = %v, want none", d.Tools.Builtin)
+	if tools, ok := d.Tools.BuiltinFor("managed-agents"); !ok || len(tools) != 0 {
+		t.Errorf("builtin = %v, want an empty list", d.Tools.Builtin)
 	}
 	if got := strings.Join(d.Tools.MCP["git-host"].AllowTools, ","); got != "list_files" {
 		t.Errorf("git-host allowTools = %s, want list_files", got)
 	}
-	if len(d.Permissions.Ask) != 0 {
-		t.Errorf("ask = %v, want none: shell was removed", d.Permissions.Ask)
+	if len(d.Permissions.Ask.Builtin["managed-agents"]) != 0 || len(d.Permissions.Ask.MCP) != 0 {
+		t.Errorf("ask = %v, want none: bash was removed", d.Permissions.Ask)
 	}
 }
 
@@ -318,9 +328,10 @@ func TestDigestStability(t *testing.T) {
 			delete(f, "servers.yaml")
 			delete(f, "agents.yaml")
 		}, true},
-		{"builtin order", replace("agents.yaml", "[shell, read, grep]", "[grep, shell, read]"), true},
+		{"builtin order", replace("agents.yaml", "[bash, read, grep]", "[grep, bash, read]"), true},
+		{"builtin provider order", replace("agents.yaml", "      managed-agents: [bash, read, grep]\n      gitagent: [exec, read_file]\n", "      gitagent: [exec, read_file]\n      managed-agents: [bash, read, grep]\n"), true},
 		{"allowTools order", replace("agents.yaml", "[get_pull_request, add_comment]", "[add_comment, get_pull_request]"), true},
-		{"ask order", replace("agents.yaml", "[shell, git-host/add_comment]", "[git-host/add_comment, shell]"), true},
+		{"ask form", replace("agents.yaml", "builtin: {managed-agents: [bash]}", "builtin:\n        managed-agents: [bash]"), true},
 		{"equal timeout", replace("agents.yaml", "timeout: 90m", "timeout: 1h30m"), true},
 		{"instruction file renamed", func(f map[string]string) {
 			f["prompts/role.md"] = f["role.md"]
@@ -342,6 +353,8 @@ func TestDigestStability(t *testing.T) {
 		{"MCP server changed", replace("servers.yaml", "git.example.com", "git.example.org"), false},
 		{"secret reference renamed", replace("servers.yaml", "secretRef: GIT_HOST_TOKEN", "secretRef: GIT_TOKEN"), false},
 		{"passthrough field", replace("agents.yaml", "inference_geo: us", "inference_geo: eu"), false},
+		{"another provider's tools", replace("agents.yaml", "gitagent: [exec, read_file]", "gitagent: [exec]"), false},
+		{"tools listed for no provider", replace("agents.yaml", "      gitagent: [exec, read_file]\n", ""), false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

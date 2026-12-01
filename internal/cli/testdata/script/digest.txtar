@@ -38,31 +38,31 @@ exec solaria digest -a triage
 
 -- all.txt --
 AGENT         SPEC DIGEST
-Agent/helper  sha256:126eeb1cc25e2a8c813a92c461b4ddab9cfcaa69f0d5ba617ccbe6a0d6e1f01a
-Agent/triage  sha256:aee6fa6c5659a0bdd1b2ebf1c518693571ffd3e96e6d6d5a9c5f48ff9b260fc9
+Agent/helper  sha256:3bfe19510cdfe5c415962903c7ce4ae1d2a71a2861908b1bf391512bedb1f3ff
+Agent/triage  sha256:f8777a9cc6e9ea95ba5d2a510fef4559bf2e984f547b69cd9b6df7e139195636
 -- prod.txt --
 AGENT         SPEC DIGEST                                                              RESOLVED DIGEST
-Agent/triage  sha256:aee6fa6c5659a0bdd1b2ebf1c518693571ffd3e96e6d6d5a9c5f48ff9b260fc9  sha256:9d21324163f46eb3014ae7096bdb53e837b77ab1974fa9ce53ac836d258c652c
+Agent/triage  sha256:f8777a9cc6e9ea95ba5d2a510fef4559bf2e984f547b69cd9b6df7e139195636  sha256:f2d9db8bc562d26ffd29d3d171ae1efb00947005fc5fe7d4d2bb73497818cbd9
 -- dev.json --
 {
-  "definitionFormat": "solaria.sh/definition/v1",
+  "definitionFormat": "solaria.sh/definition/v2",
   "target": "dev",
   "agents": [
     {
       "logicalId": "Agent/helper",
-      "specDigest": "sha256:126eeb1cc25e2a8c813a92c461b4ddab9cfcaa69f0d5ba617ccbe6a0d6e1f01a",
-      "resolvedDigest": "sha256:126eeb1cc25e2a8c813a92c461b4ddab9cfcaa69f0d5ba617ccbe6a0d6e1f01a"
+      "specDigest": "sha256:3bfe19510cdfe5c415962903c7ce4ae1d2a71a2861908b1bf391512bedb1f3ff",
+      "resolvedDigest": "sha256:3bfe19510cdfe5c415962903c7ce4ae1d2a71a2861908b1bf391512bedb1f3ff"
     },
     {
       "logicalId": "Agent/triage",
-      "specDigest": "sha256:aee6fa6c5659a0bdd1b2ebf1c518693571ffd3e96e6d6d5a9c5f48ff9b260fc9",
-      "resolvedDigest": "sha256:aee6fa6c5659a0bdd1b2ebf1c518693571ffd3e96e6d6d5a9c5f48ff9b260fc9"
+      "specDigest": "sha256:f8777a9cc6e9ea95ba5d2a510fef4559bf2e984f547b69cd9b6df7e139195636",
+      "resolvedDigest": "sha256:f8777a9cc6e9ea95ba5d2a510fef4559bf2e984f547b69cd9b6df7e139195636"
     }
   ]
 }
 -- dev-helper.txt --
 AGENT         SPEC DIGEST                                                              RESOLVED DIGEST
-Agent/helper  sha256:126eeb1cc25e2a8c813a92c461b4ddab9cfcaa69f0d5ba617ccbe6a0d6e1f01a  sha256:126eeb1cc25e2a8c813a92c461b4ddab9cfcaa69f0d5ba617ccbe6a0d6e1f01a
+Agent/helper  sha256:3bfe19510cdfe5c415962903c7ce4ae1d2a71a2861908b1bf391512bedb1f3ff  sha256:3bfe19510cdfe5c415962903c7ce4ae1d2a71a2861908b1bf391512bedb1f3ff
 -- solaria.yaml --
 apiVersion: solaria.sh/v1alpha1
 kind: Agent

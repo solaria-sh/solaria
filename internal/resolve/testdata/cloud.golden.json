@@ -3,10 +3,10 @@
     "id": "Agent/reviewer",
     "provider": "managed-agents",
     "placement": "cloud",
-    "specDigest": "sha256:5bb93c87859f250a1e731831f406d313200a6834b89fdfd242694518a347ffd6",
-    "resolvedDigest": "sha256:5bb93c87859f250a1e731831f406d313200a6834b89fdfd242694518a347ffd6",
+    "specDigest": "sha256:2f5d21932d4dad038952e2edc7d2c430892a054aa8b666effe81f9deb1c829d1",
+    "resolvedDigest": "sha256:2f5d21932d4dad038952e2edc7d2c430892a054aa8b666effe81f9deb1c829d1",
     "definition": {
-      "format": "solaria.sh/definition/v1",
+      "format": "solaria.sh/definition/v2",
       "description": "Reviews pull requests",
       "instructions": [
         "You review pull requests.\n",
@@ -21,11 +21,17 @@
         "effort": "high"
       },
       "tools": {
-        "builtin": [
-          "grep",
-          "read",
-          "shell"
-        ],
+        "builtin": {
+          "gitagent": [
+            "exec",
+            "read_file"
+          ],
+          "managed-agents": [
+            "bash",
+            "grep",
+            "read"
+          ]
+        },
         "mcp": {
           "git-host": {
             "spec": {
@@ -58,10 +64,16 @@
         }
       },
       "permissions": {
-        "ask": [
-          "git-host/add_comment",
-          "shell"
-        ]
+        "ask": {
+          "mcp": [
+            "git-host/add_comment"
+          ],
+          "builtin": {
+            "managed-agents": [
+              "bash"
+            ]
+          }
+        }
       },
       "limits": {
         "maxTurns": 40,

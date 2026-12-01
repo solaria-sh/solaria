@@ -5,6 +5,9 @@ cmp stdout want.txt
 -- want.txt --
 agent.yaml:5:27: error: spec.instructions[1]: file "missing.md" not found
 agent.yaml:5:39: error: spec.instructions[2]: "skills" is a directory, not a file
+agent.yaml:8:37: error: spec.tools.builtin.gitagent[1]: gitagent has no built-in tool "shell"; it has apply_patch, exec, image_read, memory, plan, read_file, skill, str_replace, subagent, todo, workflow, write_file, write_stdin
+agent.yaml:8:64: error: spec.tools.builtin.claude-agent-sdk[0]: claude-agent-sdk has no built-in tool "bash" (did you mean Bash?); it has Agent, Artifact, AskUserQuestion, Bash, ClaudeDesign, CronCreate, CronDelete, CronList, Edit, EndConversation, EnterPlanMode, EnterWorktree, ExitPlanMode, ExitWorktree, Glob, Grep, LSP, ListAgents, ListMcpResourcesTool, Monitor, NotebookEdit, OfferChromeSetup, PowerShell, Projects, ProposeGoal, PushNotification, Read, ReadMcpResourceDirTool, ReadMcpResourceTool, ReadNotifications, RemoteTrigger, ReportFindings, ScheduleWakeup, SendFeedback, SendMessage, SendUserFile, SendUserMessage, ShareOnboardingGuide, ShowOnboardingRolePicker, Skill, SubagentHandback, TaskCreate, TaskGet, TaskList, TaskStop, TaskUpdate, TodoWrite, ToolSearch, WaitForMcpServers, WebFetch, WebSearch, Workflow, Write, propose_skills
+agent.yaml:8:71: error: spec.tools.builtin.nowhere: no provider named "nowhere"; this build has claude-agent-sdk, gitagent, managed-agents, stub
 agent.yaml:11:15: error: spec.tools.mcp[1].ref: no McpServer named "nowhere"
 agent.yaml:12:15: error: spec.tools.mcp[2].ref: McpServer "git-host" is referenced twice
 agent.yaml:13:25: error: spec.skills[1]: skill folder "skills/missing" not found
@@ -13,10 +16,11 @@ agent.yaml:13:61: error: spec.skills[3]: skills/wrong-name/SKILL.md: name "other
 agent.yaml:13:80: error: spec.skills[4]: skills/no-front-matter/SKILL.md has no YAML front matter
 agent.yaml:13:104: error: spec.skills[5]: "role.md" is a file; a skill is a folder holding SKILL.md
 agent.yaml:13:113: error: spec.skills[6]: skill "good" is also spec.skills[0]
-agent.yaml:15:11: error: spec.permissions.ask[0]: "shell" is not in spec.tools.builtin
-agent.yaml:15:18: error: spec.permissions.ask[1]: "add_comment" is not in the allowTools of "git-host"
-agent.yaml:15:40: error: spec.permissions.ask[2]: "other/tool" names MCP server "other", which is not in spec.tools.mcp
-agent.yaml:15:52: error: spec.permissions.ask[3]: "git-host/" has no tool name after the slash
+agent.yaml:15:17: error: spec.permissions.ask.mcp[0]: "shell" isn't an MCP tool: name it as server/tool, and put built-in tools under permissions.ask.builtin
+agent.yaml:15:24: error: spec.permissions.ask.mcp[1]: "add_comment" is not in the allowTools of "git-host"
+agent.yaml:15:46: error: spec.permissions.ask.mcp[2]: "other/tool" names MCP server "other", which is not in spec.tools.mcp
+agent.yaml:15:58: error: spec.permissions.ask.mcp[3]: "git-host/" has no tool name after the slash
+agent.yaml:15:91: error: spec.permissions.ask.builtin.gitagent[0]: "exec" is not in spec.tools.builtin.gitagent
 agent.yaml:17:5: warning: spec.providers.managed-agents: fields for one provider make Agent/reviewer less portable
 environments.yaml:8:15: warning: spec.agents.selector matches no agents
 environments.yaml:9:32: error: spec.secrets.path only applies when source is dotenv
@@ -34,14 +38,14 @@ spec:
   instructions: [role.md, missing.md, skills]
   model: {preferred: "anthropic:claude-sonnet-5-5"}
   tools:
-    builtin: [read]
+    builtin: {gitagent: [read_file, shell], claude-agent-sdk: [bash], nowhere: [read]}
     mcp:
       - {ref: git-host, allowTools: [get_pull_request]}
       - {ref: nowhere}
       - {ref: git-host}
   skills: [skills/good, skills/missing, skills/no-skill-md, skills/wrong-name, skills/no-front-matter, role.md, other/good]
   permissions:
-    ask: [shell, git-host/add_comment, other/tool, git-host/]
+    ask: {mcp: [shell, git-host/add_comment, other/tool, git-host/], builtin: {gitagent: [exec]}}
   providers:
     managed-agents: {inference_geo: us}
 -- servers.yaml --

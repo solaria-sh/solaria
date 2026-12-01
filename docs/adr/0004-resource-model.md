@@ -48,7 +48,7 @@ Multiple documents may live in one file. Solaria discovers YAML files whose `api
   - `description`;
   - `instructions`: Markdown files, concatenated in order, AGENTS.md style;
   - `model`: `preferred`, `fallback`, `effort`, using `provider:model` strings;
-  - `tools`: abstract `builtin` names, plus `mcp` references (ADR 0023 proposes replacing the abstract names with each host's own, keyed by provider);
+  - `tools`: `builtin` tools, plus `mcp` references. ADR 0023 replaced the abstract `builtin` names with each host's own, keyed by provider, and split `permissions.ask` into `mcp` and `builtin`;
   - `skills`: paths to [Agent Skills](https://agentskills.io) folders;
   - `permissions` and `limits`;
   - since Scoped access and hosting: `vaults` (ADR 0016), and the run input `workspace` (ADR 0017). ADR 0022 removed the run input `repositories`.
@@ -86,7 +86,7 @@ An Environment has its own `spec.providers.<name>` for **host settings**, such a
 
 `overrides.<agent>` replaces model fields and limits, and merges provider fields, freely. Since Scoped access and hosting, it can also change what an agent may do, but only to take access away, so a stage can run the same agent with less (a shadow stage that only reads, for example):
 
-- `tools.builtin` must be a subset of the agent's;
+- `tools.builtin` must be a subset of the agent's list for the target's provider, in that host's names (ADR 0023);
 - `tools.mcp[].allowTools` must be a subset of the agent's list for that server, or of the server's tools when the agent has no list;
 - `permissions.ask` may only add tools;
 - `workspace.access` may only go from `read-write` to `read-only` (ADR 0017).

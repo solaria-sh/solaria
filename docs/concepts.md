@@ -27,7 +27,7 @@ A Solaria project is a folder of YAML files. Each document in them is a resource
 
 There are five kinds:
 
-- **Agent**: what the agent is, independently of any host. Its instructions (Markdown files), model, built-in tools, MCP servers, [Agent Skills](https://agentskills.io), permissions and limits, whether it may change its [workspace](#the-workspace), and optionally the JSON its answer must match (see [Structured answers](#structured-answers)).
+- **Agent**: what the agent is, whatever target runs it. Its instructions (Markdown files), model, [built-in tools](#built-in-tools) in each host's own names, MCP servers, [Agent Skills](https://agentskills.io), permissions and limits, whether it may change its [workspace](#the-workspace), and optionally the JSON its answer must match (see [Structured answers](#structured-answers)).
 - **McpServer**: an MCP server, in the shape of the [MCP Registry's `server.json`](https://github.com/modelcontextprotocol/registry): `packages` that run locally over stdio (npm, PyPI), `remotes` reached over HTTP, or both. Agents refer to servers by name with `ref:`, and can narrow them with `allowTools`.
 - **Target**: where agents run. It names a provider and a placement, and holds everything about the place rather than the agent: which Environments its agents get, the folder their runs work on, the values of their Environments' [setup steps](#setup-steps), the secret source, telemetry, per-agent overrides and host settings.
 - **Environment**: a sandbox, declared once and reused: the packages, network, resources and isolation the agent's tools run with, and the steps that prepare the workspace before a run. Targets give Environments to their agents. See [The sandbox](#the-sandbox).
@@ -70,16 +70,16 @@ A target receives every agent, or those matching `spec.agents.selector`. Moving 
 
 `spec.overrides.<agent>` changes an agent in one target. It can replace model fields and limits, and merge provider fields. It can also take access away, so a stage can run the same agent with less, but never give it more:
 
-- `tools.builtin` keeps only the listed built-in tools, out of the agent's own (`[]` keeps none);
+- `tools.builtin` keeps only the listed built-in tools, in the target's provider's names, out of the agent's list for that provider (`[]` keeps none);
 - `tools.mcp` narrows a server's `allowTools`, within the agent's own list when it has one;
-- `permissions.ask` adds tools that need approval, which unattended hosts deny;
+- `permissions.ask` adds tools that need approval, which unattended hosts deny: `mcp` as `server/tool`, and `builtin` in the target's provider's names;
 - `workspace: {access: read-only}` keeps the agent from changing its [workspace](#the-workspace).
 
 ```yaml
   overrides:
     reviewer:            # a shadow stage that only reads
       tools:
-        builtin: [read, grep]
+        builtin: [read, grep]   # this target's provider is managed-agents
         mcp: [{ref: git-host, allowTools: [get_pull_request]}]
 ```
 
@@ -161,6 +161,30 @@ A **provider** is the code that talks to one kind of host. A **placement** is wh
 | [`gitagent`](providers/gitagent.md) | `docker` | gitagent, in a container image | the same container |
 | [`claude-agent-sdk`](providers/claude-agent-sdk.md) | `process`, `docker` | the Claude Agent SDK, as a Node or Python process | the same process, on the machine that starts it or in a container image |
 | [`managed-agents`](providers/managed-agents.md) | `cloud`, `self-hosted` | Claude Managed Agents | Anthropic's sandbox, or a worker container on your machine |
+
+### Built-in tools
+
+Every host has built-in tools of its own, and they differ from host to host. So an agent lists them per provider, in each host's own names, and the provider checks them. MCP is different: every host follows the same standard, so `tools.mcp` is one list for all of them ([ADR 0023](adr/0023-provider-native-builtin-tools.md)).
+
+```yaml
+spec:
+  tools:
+    builtin:
+      claude-agent-sdk: [Bash, Read, TodoWrite]
+      managed-agents: [bash, read]
+      gitagent: [exec, write_stdin, read_file]
+    mcp: [{ref: git-host}]
+  permissions:
+    ask:
+      mcp: [git-host/add_comment]
+      builtin: {claude-agent-sdk: [Bash], managed-agents: [bash]}
+```
+
+- Each provider's page lists its host's tools. A name the host doesn't have, or a provider this build lacks, fails `validate`, and the error lists the names it has.
+- In a target, the agent gets the list for that target's provider. If the agent lists tools for other providers but not this one, it gets none here, and plan warns; `[]` gives none without the warning. An agent with no lists at all gets no built-in tools anywhere.
+- Every provider's list is part of the agent's digest, like `providers.<name>`, so an agent has one digest in every target. Changing one host's list changes it everywhere.
+- `permissions.ask.builtin` is keyed the same way, and each list must be a subset of that provider's `tools.builtin`.
+- Solaria passes the names through as written. A provider still adds what its host needs for other fields, such as Claude Code's `Skill` tool when the agent has skills.
 
 Each provider declares its **capabilities**: which models it runs, which MCP transports it can use, whether it takes a custom sandbox image, whether it supports fallback models and approvals, and whether destroy deletes or archives. `plan` checks each agent against them before any host call, so an agent a host can't run fails early, with the reason. Smaller gaps are warnings, for example a limit the host doesn't enforce.
 
@@ -379,7 +403,7 @@ The JSON, from `-o json` or in a saved plan:
 {
   "format": "solaria.sh/plan/v2",
   "solariaVersion": "v0.16.0",
-  "definitionFormat": "solaria.sh/definition/v1",
+  "definitionFormat": "solaria.sh/definition/v2",
   "target": "prod",
   "provider": "managed-agents",
   "placement": "cloud",

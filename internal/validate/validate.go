@@ -25,6 +25,7 @@ import (
 	"github.com/solaria-sh/solaria/internal/config"
 	"github.com/solaria-sh/solaria/internal/diag"
 	"github.com/solaria-sh/solaria/internal/provider"
+	"github.com/solaria-sh/solaria/internal/providers/tools"
 	"github.com/solaria-sh/solaria/internal/resolve"
 )
 
@@ -111,12 +112,9 @@ func agent(set *config.Set, r *config.Resource) diag.List {
 
 	diags = append(diags, outputSchema(r)...)
 
-	builtin := map[string]bool{}
 	mcp := map[string]*v1alpha1.MCPToolRef{}
 	if t := spec.Tools; t != nil {
-		for _, b := range t.Builtin {
-			builtin[string(b)] = true
-		}
+		diags = append(diags, builtinTools(r, t.Builtin)...)
 		for i := range t.MCP {
 			ref := &t.MCP[i]
 			p := r.Pos("spec", "tools", "mcp", strconv.Itoa(i), "ref")
@@ -133,11 +131,22 @@ func agent(set *config.Set, r *config.Resource) diag.List {
 
 	diags = append(diags, vaultRefs(set, r, mcp)...)
 
-	if perm := spec.Permissions; perm != nil {
-		for i, tool := range perm.Ask {
-			p := r.Pos("spec", "permissions", "ask", strconv.Itoa(i))
-			if msg := askTarget(tool, builtin, mcp); msg != "" {
-				errorf(p, "spec.permissions.ask[%d]: %s", i, msg)
+	if perm := spec.Permissions; perm != nil && perm.Ask != nil {
+		for i, tool := range perm.Ask.MCP {
+			if msg := askMCP(tool, mcp); msg != "" {
+				errorf(r.Pos("spec", "permissions", "ask", "mcp", strconv.Itoa(i)), "spec.permissions.ask.mcp[%d]: %s", i, msg)
+			}
+		}
+		for _, provider := range sortedKeys(perm.Ask.Builtin) {
+			var have []string
+			if spec.Tools != nil {
+				have = spec.Tools.Builtin[provider]
+			}
+			for i, tool := range perm.Ask.Builtin[provider] {
+				if !slices.Contains(have, tool) {
+					errorf(r.Pos("spec", "permissions", "ask", "builtin", provider, strconv.Itoa(i)),
+						"spec.permissions.ask.builtin.%s[%d]: %q is not in spec.tools.builtin.%s", provider, i, tool, provider)
+				}
 			}
 		}
 	}
@@ -217,13 +226,10 @@ func quoteList(names []string) string {
 
 // askTarget explains why an ask entry names no tool the agent has, or
 // returns "".
-func askTarget(tool string, builtin map[string]bool, mcp map[string]*v1alpha1.MCPToolRef) string {
+func askMCP(tool string, mcp map[string]*v1alpha1.MCPToolRef) string {
 	server, name, isMCP := strings.Cut(tool, "/")
 	if !isMCP {
-		if !builtin[tool] {
-			return fmt.Sprintf("%q is not in spec.tools.builtin", tool)
-		}
-		return ""
+		return fmt.Sprintf("%q isn't an MCP tool: name it as server/tool, and put built-in tools under permissions.ask.builtin", tool)
 	}
 	ref, ok := mcp[server]
 	switch {
@@ -237,22 +243,54 @@ func askTarget(tool string, builtin map[string]bool, mcp map[string]*v1alpha1.MC
 	return ""
 }
 
+// builtinTools checks spec.tools.builtin: each key names a provider this
+// build has, and each tool is one its host has (ADR 0023).
+func builtinTools(r *config.Resource, builtin v1alpha1.BuiltinTools) diag.List {
+	var diags diag.List
+	for _, provider := range sortedKeys(builtin) {
+		known, ok := tools.For(provider)
+		if !ok {
+			diags = append(diags, diag.Errorf(r.File, r.KeyPos("spec", "tools", "builtin", provider),
+				"spec.tools.builtin.%s: no provider named %q; this build has %s", provider, provider, strings.Join(tools.Providers(), ", ")))
+			continue
+		}
+		for i, tool := range builtin[provider] {
+			if !slices.Contains(known, tool) {
+				diags = append(diags, diag.Errorf(r.File, r.Pos("spec", "tools", "builtin", provider, strconv.Itoa(i)),
+					"spec.tools.builtin.%s[%d]: %s has no built-in tool %q%s; it has %s", provider, i, provider, tool, didYouMean(tool, known), strings.Join(known, ", ")))
+			}
+		}
+	}
+	return diags
+}
+
+// didYouMean suggests a known name that differs from tool only in case,
+// such as Bash for bash.
+func didYouMean(tool string, known []string) string {
+	for _, k := range known {
+		if strings.EqualFold(k, tool) {
+			return fmt.Sprintf(" (did you mean %s?)", k)
+		}
+	}
+	return ""
+}
+
 // narrowing checks that an override only takes access away from the agent
 // (ADR 0004): it may keep fewer built-in tools, narrow a server's
 // allowTools, and add tools to permissions.ask, but never add a tool.
-func narrowing(r *config.Resource, name string, agent v1alpha1.AgentSpec, o v1alpha1.AgentOverride) diag.List {
+func narrowing(r *config.Resource, name, provider string, agent v1alpha1.AgentSpec, o v1alpha1.AgentOverride) diag.List {
 	var diags diag.List
 	errorf := func(p diag.Pos, format string, args ...any) {
 		diags = append(diags, diag.Errorf(r.File, p, format, args...))
 	}
 	field := "spec.overrides." + name
 
-	// What the agent has, and what it keeps here.
+	// What the agent has on this target's provider, and what it keeps here.
 	builtin := map[string]bool{}
 	mcp := map[string]*v1alpha1.MCPToolRef{}
 	if t := agent.Tools; t != nil {
-		for _, b := range t.Builtin {
-			builtin[string(b)] = true
+		for _, b := range t.Builtin[provider] {
+			builtin[b] = true
 		}
 		for i := range t.MCP {
 			if _, dup := mcp[t.MCP[i].Ref]; !dup {
@@ -266,12 +304,12 @@ func narrowing(r *config.Resource, name string, agent v1alpha1.AgentSpec, o v1al
 		if t.Builtin != nil {
 			keptBuiltin = map[string]bool{}
 			for i, b := range t.Builtin {
-				if !builtin[string(b)] {
+				if !builtin[b] {
 					errorf(r.Pos("spec", "overrides", name, "tools", "builtin", strconv.Itoa(i)),
-						"%s.tools.builtin[%d]: Agent %q doesn't have %q, and an override can only remove tools", field, i, name, b)
+						"%s.tools.builtin[%d]: Agent %q doesn't have %q in spec.tools.builtin.%s, and an override can only remove tools", field, i, name, b, provider)
 					continue
 				}
-				keptBuiltin[string(b)] = true
+				keptBuiltin[b] = true
 			}
 		}
 		keptMCP = maps.Clone(mcp)
@@ -298,11 +336,17 @@ func narrowing(r *config.Resource, name string, agent v1alpha1.AgentSpec, o v1al
 		}
 	}
 
-	if p := o.Permissions; p != nil {
-		for i, tool := range p.Ask {
-			if askTarget(tool, keptBuiltin, keptMCP) != "" {
-				errorf(r.Pos("spec", "overrides", name, "permissions", "ask", strconv.Itoa(i)),
-					"%s.permissions.ask[%d]: %q is not one of Agent %q's tools in this target", field, i, tool, name)
+	if p := o.Permissions; p != nil && p.Ask != nil {
+		for i, tool := range p.Ask.MCP {
+			if askMCP(tool, keptMCP) != "" {
+				errorf(r.Pos("spec", "overrides", name, "permissions", "ask", "mcp", strconv.Itoa(i)),
+					"%s.permissions.ask.mcp[%d]: %q is not one of Agent %q's MCP tools in this target", field, i, tool, name)
+			}
+		}
+		for i, tool := range p.Ask.Builtin {
+			if !keptBuiltin[tool] {
+				errorf(r.Pos("spec", "overrides", name, "permissions", "ask", "builtin", strconv.Itoa(i)),
+					"%s.permissions.ask.builtin[%d]: %q is not one of Agent %q's built-in tools in this target", field, i, tool, name)
 			}
 		}
 	}
@@ -344,7 +388,7 @@ func target(set *config.Set, r *config.Resource) diag.List {
 			warnf(p, "spec.overrides: Agent %q is not selected by spec.agents.selector, so this override has no effect", name)
 		}
 		if a := set.Lookup(v1alpha1.KindAgent, name); a != nil {
-			diags = append(diags, narrowing(r, name, a.Agent().Spec, spec.Overrides[name])...)
+			diags = append(diags, narrowing(r, name, spec.Provider, a.Agent().Spec, spec.Overrides[name])...)
 		}
 		diags = append(diags, passthrough(r, spec.Overrides[name].Providers, "spec", "overrides", name, "providers")...)
 	}

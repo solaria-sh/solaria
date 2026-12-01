@@ -41,7 +41,9 @@ spec:
     preferred: anthropic:claude-sonnet-5-5
     fallback: [openai:gpt-6-astra]
   tools:
-    builtin: [shell, read]
+    builtin:
+      gitagent: [exec, write_stdin, read_file]
+      managed-agents: [bash, read]
     mcp:
       - ref: git-host
         allowTools: [get_pull_request, add_comment]

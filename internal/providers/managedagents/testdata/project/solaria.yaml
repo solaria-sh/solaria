@@ -8,11 +8,11 @@ spec:
     preferred: anthropic:claude-sonnet-5-5
     effort: high
   tools:
-    builtin: [shell, read, grep, web_fetch]
+    builtin: {managed-agents: [bash, read, grep, web_fetch]}
     mcp:
       - {ref: docs, allowTools: [search]}
   skills: [skills/triage]
-  permissions: {ask: [shell]}
+  permissions: {ask: {builtin: {managed-agents: [bash]}}}
 ---
 apiVersion: solaria.sh/v1alpha1
 kind: McpServer

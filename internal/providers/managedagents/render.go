@@ -53,18 +53,6 @@ func vaultUpdateMetadata(m map[string]string) map[string]string {
 // the part of its harness an agent's definition names.
 const toolsetVersion = "agent_toolset_20260401"
 
-// builtinTools maps Solaria's built-in tool names to agent_toolset_20260401.
-var builtinTools = map[string]string{
-	"shell":      "bash",
-	"read":       "read",
-	"write":      "write",
-	"edit":       "edit",
-	"glob":       "glob",
-	"grep":       "grep",
-	"web_fetch":  "web_fetch",
-	"web_search": "web_search",
-}
-
 // ownedFields are the agent fields Solaria sets from the card. An agent's
 // providers.managed-agents may set any other field, such as multiagent.
 var ownedFields = []string{"description", "mcp_servers", "metadata", "model", "name", "skills", "system", "tools", "version"}
@@ -117,16 +105,19 @@ func renderAgent(a *resolve.Agent, s settings, skills map[string]skillRef, tools
 		body.Model.Effort.OfBetaManagedAgentsModelConfigsEffortBetaManagedAgentsEffortLevel = param.NewOpt(string(d.Model.Effort))
 	}
 
+	// MCP tools are asked for as server/tool; built-in ones by the
+	// toolset's own names (ADR 0023), which validate checked.
 	asked := map[string]bool{}
-	for _, t := range d.Permissions.Ask {
+	for _, t := range d.Permissions.Ask.MCP {
 		asked[t] = true
 	}
-	if len(d.Tools.Builtin) > 0 {
+	askedBuiltin := d.Permissions.Ask.Builtin[Name]
+	if builtin, _ := d.Tools.BuiltinFor(Name); len(builtin) > 0 {
 		ts := &anthropic.BetaManagedAgentsAgentToolset20260401Params{
 			DefaultConfig: anthropic.BetaManagedAgentsAgentToolsetDefaultConfigParams{Enabled: param.NewOpt(false)},
 		}
-		for _, t := range d.Tools.Builtin { // sorted by resolve
-			ts.Configs = append(ts.Configs, toolConfig(builtinTools[t], asked[t]))
+		for _, t := range builtin { // sorted by resolve
+			ts.Configs = append(ts.Configs, toolConfig(t, slices.Contains(askedBuiltin, t)))
 		}
 		body.Toolset = ts
 	}
@@ -364,11 +355,8 @@ func validateAgent(a *resolve.Agent, s settings, where string) diag.List {
 			warnf("McpServer %q sends %s from a secret, but Managed Agents agents hold no credentials: grant it through a Vault in spec.vaults, so sessions can attach it", name, strings.Join(secret, ", "))
 		}
 	}
-	for _, t := range d.Permissions.Ask {
-		server, tool, ok := strings.Cut(t, "/")
-		if !ok {
-			continue
-		}
+	for _, t := range d.Permissions.Ask.MCP {
+		server, tool, _ := strings.Cut(t, "/")
 		if srv, used := d.Tools.MCP[server]; used && stdioPackage(a.Placement, srv.Spec) != nil {
 			// Permission policies don't apply to custom tools: the worker
 			// runs every call (ADR 0021).

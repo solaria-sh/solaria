@@ -38,7 +38,7 @@ ENV HOME=/root
 WORKDIR /workspace
 ENTRYPOINT ["gitagent","--disallowed-tools","apply_patch,exec,memory,plan,str_replace,subagent,workflow,write_file,write_stdin"]
 === home/.gitagent/gitagent.yaml
-# Rendered by Solaria from Agent/helper (sha256:3a4668755f9cf6ab54919402ddf25e6e9b5e5f0cf8da345aef677d6a684d7435).
+# Rendered by Solaria from Agent/helper (sha256:c67aecc1aba28972ef129ae730ebaf045bfe6bb2549c9100db70ea8bc18186cb).
 # Change the card and run solaria apply instead of editing this file.
 model: anthropic:claude-haiku-5-5
 fallback_models: []
@@ -51,9 +51,9 @@ mcp_servers:
 === home/.gitagent/prompts/rules.md
 Help.
 === image
-solaria/dev/helper:3a4668755f9c
+solaria/dev/helper:c67aecc1aba2
 === run
-docker run --rm --platform linux/amd64 --memory 8g --volume "$PWD":/workspace --env ANTHROPIC_API_KEY --env SOLARIA_LOGICAL_ID=Agent/helper --env SOLARIA_RESOLVED_DIGEST=sha256:3a4668755f9cf6ab54919402ddf25e6e9b5e5f0cf8da345aef677d6a684d7435 --env SOLARIA_SPEC_DIGEST=sha256:3a4668755f9cf6ab54919402ddf25e6e9b5e5f0cf8da345aef677d6a684d7435 --env SOLARIA_TARGET=dev --env OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 --env OTEL_SERVICE_NAME=helper --env OTEL_RESOURCE_ATTRIBUTES=gen_ai.agent.id=solaria/dev/helper,gen_ai.agent.name=helper,gen_ai.agent.version=sha256:3a4668755f9cf6ab54919402ddf25e6e9b5e5f0cf8da345aef677d6a684d7435,service.version=sha256:3a4668755f9cf6ab54919402ddf25e6e9b5e5f0cf8da345aef677d6a684d7435,solaria.agent.spec_digest=sha256:3a4668755f9cf6ab54919402ddf25e6e9b5e5f0cf8da345aef677d6a684d7435,solaria.target=dev solaria/dev/helper:3a4668755f9c
+docker run --rm --platform linux/amd64 --memory 8g --volume "$PWD":/workspace --env ANTHROPIC_API_KEY --env SOLARIA_LOGICAL_ID=Agent/helper --env SOLARIA_RESOLVED_DIGEST=sha256:c67aecc1aba28972ef129ae730ebaf045bfe6bb2549c9100db70ea8bc18186cb --env SOLARIA_SPEC_DIGEST=sha256:c67aecc1aba28972ef129ae730ebaf045bfe6bb2549c9100db70ea8bc18186cb --env SOLARIA_TARGET=dev --env OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 --env OTEL_SERVICE_NAME=helper --env OTEL_RESOURCE_ATTRIBUTES=gen_ai.agent.id=solaria/dev/helper,gen_ai.agent.name=helper,gen_ai.agent.version=sha256:c67aecc1aba28972ef129ae730ebaf045bfe6bb2549c9100db70ea8bc18186cb,service.version=sha256:c67aecc1aba28972ef129ae730ebaf045bfe6bb2549c9100db70ea8bc18186cb,solaria.agent.spec_digest=sha256:c67aecc1aba28972ef129ae730ebaf045bfe6bb2549c9100db70ea8bc18186cb,solaria.target=dev solaria/dev/helper:c67aecc1aba2
 === invocation
 {
   "argv": [
@@ -71,9 +71,9 @@ docker run --rm --platform linux/amd64 --memory 8g --volume "$PWD":/workspace --
     "--env",
     "SOLARIA_LOGICAL_ID=Agent/helper",
     "--env",
-    "SOLARIA_RESOLVED_DIGEST=sha256:3a4668755f9cf6ab54919402ddf25e6e9b5e5f0cf8da345aef677d6a684d7435",
+    "SOLARIA_RESOLVED_DIGEST=sha256:c67aecc1aba28972ef129ae730ebaf045bfe6bb2549c9100db70ea8bc18186cb",
     "--env",
-    "SOLARIA_SPEC_DIGEST=sha256:3a4668755f9cf6ab54919402ddf25e6e9b5e5f0cf8da345aef677d6a684d7435",
+    "SOLARIA_SPEC_DIGEST=sha256:c67aecc1aba28972ef129ae730ebaf045bfe6bb2549c9100db70ea8bc18186cb",
     "--env",
     "SOLARIA_TARGET=dev",
     "--env",
@@ -81,8 +81,8 @@ docker run --rm --platform linux/amd64 --memory 8g --volume "$PWD":/workspace --
     "--env",
     "OTEL_SERVICE_NAME=helper",
     "--env",
-    "OTEL_RESOURCE_ATTRIBUTES=gen_ai.agent.id=solaria/dev/helper,gen_ai.agent.name=helper,gen_ai.agent.version=sha256:3a4668755f9cf6ab54919402ddf25e6e9b5e5f0cf8da345aef677d6a684d7435,service.version=sha256:3a4668755f9cf6ab54919402ddf25e6e9b5e5f0cf8da345aef677d6a684d7435,solaria.agent.spec_digest=sha256:3a4668755f9cf6ab54919402ddf25e6e9b5e5f0cf8da345aef677d6a684d7435,solaria.target=dev",
-    "solaria/dev/helper:3a4668755f9c"
+    "OTEL_RESOURCE_ATTRIBUTES=gen_ai.agent.id=solaria/dev/helper,gen_ai.agent.name=helper,gen_ai.agent.version=sha256:c67aecc1aba28972ef129ae730ebaf045bfe6bb2549c9100db70ea8bc18186cb,service.version=sha256:c67aecc1aba28972ef129ae730ebaf045bfe6bb2549c9100db70ea8bc18186cb,solaria.agent.spec_digest=sha256:c67aecc1aba28972ef129ae730ebaf045bfe6bb2549c9100db70ea8bc18186cb,solaria.target=dev",
+    "solaria/dev/helper:c67aecc1aba2"
   ],
   "workspace": "mount",
   "workspaceAccess": "read-write",
@@ -97,14 +97,12 @@ docker run --rm --platform linux/amd64 --memory 8g --volume "$PWD":/workspace --
 === labels
 sh.solaria.gitagent-commit=f4a309cd600b877177c17ac789e83bd7355d0383
 sh.solaria.logical-id=Agent/helper
-sh.solaria.resolved-digest=sha256:3a4668755f9cf6ab54919402ddf25e6e9b5e5f0cf8da345aef677d6a684d7435
-sh.solaria.spec-digest=sha256:3a4668755f9cf6ab54919402ddf25e6e9b5e5f0cf8da345aef677d6a684d7435
+sh.solaria.resolved-digest=sha256:c67aecc1aba28972ef129ae730ebaf045bfe6bb2549c9100db70ea8bc18186cb
+sh.solaria.spec-digest=sha256:c67aecc1aba28972ef129ae730ebaf045bfe6bb2549c9100db70ea8bc18186cb
 sh.solaria.target=dev
 === diagnostics
 warning: Agent/helper on gitagent/docker: Target providers.gitagent.colour isn't a gitagent setting and is ignored; the settings are: platform, commit
 warning: Agent/helper on gitagent/docker: model.effort is ignored; gitagent sets reasoning through its model profile
-warning: Agent/helper on gitagent/docker: glob has no gitagent tool, and without shell this agent can't search files
-warning: Agent/helper on gitagent/docker: web_fetch isn't available on gitagent; the agent runs without it
 warning: Agent/helper on gitagent/docker: telemetry.endpoint http://localhost:4318 points at the container itself; use host.docker.internal to reach the host
 warning: Agent/helper on gitagent/docker: the sandbox's network is limited, but docker doesn't enforce host lists yet: the container can reach any host
 warning: Agent/helper on gitagent/docker: its Environment's spec.resources.disk isn't enforced on docker

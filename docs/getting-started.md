@@ -47,7 +47,7 @@ An agent's instructions are Markdown files. Create `instructions.md`:
 Greet the user by name, in one short sentence.
 ```
 
-Then create `solaria.yaml` with an [Agent](resources/agent.md). It says what the agent is (its instructions, model, tools and limits) and names no host:
+Then create `solaria.yaml` with an [Agent](resources/agent.md). It says what the agent is (its instructions, model, tools and limits), wherever it runs. Built-in tools are the one part that differs by host, so they're listed per provider, in each host's own names: `Read` for the Claude Agent SDK, and `read` for the `stub` provider this guide starts with ([more on built-in tools](concepts.md#built-in-tools)):
 
 ```yaml
 apiVersion: solaria.sh/v1alpha1
@@ -60,7 +60,7 @@ spec:
   model:
     preferred: anthropic:claude-haiku-5-5
   tools:
-    builtin: [read]
+    builtin: {claude-agent-sdk: [Read], stub: [read]}
   limits: {maxTurns: 5}
 ```
 

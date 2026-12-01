@@ -74,6 +74,36 @@
       ],
       "description": "Describes an agent independently of the host it runs on."
     },
+    "AskSpec": {
+      "properties": {
+        "mcp": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "uniqueItems": true,
+          "description": "MCP tools, as server/tool, out of spec.tools.mcp."
+        },
+        "builtin": {
+          "additionalProperties": {
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          "propertyNames": {
+            "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+          },
+          "type": "object",
+          "description": "Built-in tools, by provider, in each host's own names. Each list is a subset of that provider's spec.tools.builtin."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "description": "Lists the tools that need approval, split like spec.tools."
+    },
     "LimitsSpec": {
       "properties": {
         "maxTurns": {
@@ -229,12 +259,8 @@
     "PermissionsSpec": {
       "properties": {
         "ask": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array",
-          "uniqueItems": true,
-          "description": "Tools that need a person's approval before each call: a builtin name, or server/tool for an MCP tool. On hosts without approvals in unattended runs, these tools are denied, and plan says so."
+          "$ref": "#/$defs/AskSpec",
+          "description": "Tools that need a person's approval before each call. On hosts without approvals in unattended runs, these tools are denied, and plan says so."
         }
       },
       "additionalProperties": false,
@@ -244,22 +270,19 @@
     "ToolsSpec": {
       "properties": {
         "builtin": {
-          "items": {
-            "type": "string",
-            "enum": [
-              "shell",
-              "read",
-              "write",
-              "edit",
-              "glob",
-              "grep",
-              "web_fetch",
-              "web_search"
-            ]
+          "additionalProperties": {
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "type": "array",
+            "uniqueItems": true
           },
-          "type": "array",
-          "uniqueItems": true,
-          "description": "Builtin tools, by Solaria's host-neutral names. Providers map them to their host's own tools. There's no list tool: glob lists a directory, with a pattern such as src/*. Where a host has no glob, as on gitagent, the agent lists through shell."
+          "propertyNames": {
+            "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+          },
+          "type": "object",
+          "description": "Built-in tools, by provider, in each host's own names, such as claude-agent-sdk: [Bash, Read] and managed-agents: [bash, read]. Each provider's page lists its host's tools, and a name the host doesn't have fails validation. In a target whose provider has no list here, the agent gets no built-in tools, and plan warns; [] gives none without the warning (ADR 0023)."
         },
         "mcp": {
           "items": {

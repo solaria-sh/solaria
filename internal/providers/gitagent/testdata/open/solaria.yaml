@@ -5,9 +5,9 @@ spec:
   instructions: [role.md]
   model: {preferred: anthropic:claude-haiku-5-5, effort: low}
   tools:
-    builtin: [read, write, web_fetch, glob]
+    builtin: {gitagent: [read_file, image_read, write_file]}
     mcp: [{ref: notes}]
-  permissions: {ask: [write]}
+  permissions: {ask: {builtin: {gitagent: [write_file]}}}
 ---
 apiVersion: solaria.sh/v1alpha1
 kind: McpServer

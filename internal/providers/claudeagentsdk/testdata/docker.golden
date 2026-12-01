@@ -91,11 +91,11 @@ ENTRYPOINT ["node","/opt/solaria/agent/launch.mjs"]
     "OTEL_EXPORTER_OTLP_ENDPOINT": "http://localhost:4318",
     "OTEL_LOGS_EXPORTER": "otlp",
     "OTEL_METRICS_EXPORTER": "otlp",
-    "OTEL_RESOURCE_ATTRIBUTES": "gen_ai.agent.name=reviewer,gen_ai.agent.version=sha256:9f5fb78bb8b78d729eb27da56541a616b5e15c76ccf184c06be2594b54149d52,service.version=sha256:9f5fb78bb8b78d729eb27da56541a616b5e15c76ccf184c06be2594b54149d52,solaria.agent.spec_digest=sha256:9f5fb78bb8b78d729eb27da56541a616b5e15c76ccf184c06be2594b54149d52,solaria.target=dev-docker",
+    "OTEL_RESOURCE_ATTRIBUTES": "gen_ai.agent.name=reviewer,gen_ai.agent.version=sha256:afc34bb669847735edc76f1df2d677484ab68c3d45501fc7ebd59373dbf311ae,service.version=sha256:afc34bb669847735edc76f1df2d677484ab68c3d45501fc7ebd59373dbf311ae,solaria.agent.spec_digest=sha256:afc34bb669847735edc76f1df2d677484ab68c3d45501fc7ebd59373dbf311ae,solaria.target=dev-docker",
     "OTEL_SERVICE_NAME": "reviewer",
     "SOLARIA_LOGICAL_ID": "Agent/reviewer",
-    "SOLARIA_RESOLVED_DIGEST": "sha256:9f5fb78bb8b78d729eb27da56541a616b5e15c76ccf184c06be2594b54149d52",
-    "SOLARIA_SPEC_DIGEST": "sha256:9f5fb78bb8b78d729eb27da56541a616b5e15c76ccf184c06be2594b54149d52",
+    "SOLARIA_RESOLVED_DIGEST": "sha256:afc34bb669847735edc76f1df2d677484ab68c3d45501fc7ebd59373dbf311ae",
+    "SOLARIA_SPEC_DIGEST": "sha256:afc34bb669847735edc76f1df2d677484ab68c3d45501fc7ebd59373dbf311ae",
     "SOLARIA_TARGET": "dev-docker"
   },
   "scratch": {
@@ -124,7 +124,7 @@ ENTRYPOINT ["node","/opt/solaria/agent/launch.mjs"]
   "agent": {
     "logicalId": "Agent/reviewer",
     "target": "dev-docker",
-    "resolvedDigest": "sha256:9f5fb78bb8b78d729eb27da56541a616b5e15c76ccf184c06be2594b54149d52"
+    "resolvedDigest": "sha256:afc34bb669847735edc76f1df2d677484ab68c3d45501fc7ebd59373dbf311ae"
   },
   "sdk": {
     "runtime": "node",
@@ -146,6 +146,7 @@ ENTRYPOINT ["node","/opt/solaria/agent/launch.mjs"]
       "Edit",
       "Grep",
       "Read",
+      "TodoWrite",
       "Skill"
     ],
     "allowedTools": [
@@ -153,6 +154,7 @@ ENTRYPOINT ["node","/opt/solaria/agent/launch.mjs"]
       "Grep",
       "Read",
       "Skill",
+      "TodoWrite",
       "mcp__docs__*",
       "mcp__github__get_pull_request"
     ],
@@ -259,9 +261,9 @@ You review pull requests.
 
 Never push.
 === image
-solaria/dev-docker/reviewer:120364ba0ee5 for linux/arm64
+solaria/dev-docker/reviewer:7bd5667558b4 for linux/arm64
 === run
-docker run --rm -i --platform linux/arm64 --memory 4g --volume "$PWD":/workspace --env-file $ROOT/.env --env ANTHROPIC_API_KEY solaria/dev-docker/reviewer:120364ba0ee5
+docker run --rm -i --platform linux/arm64 --memory 4g --volume "$PWD":/workspace --env-file $ROOT/.env --env ANTHROPIC_API_KEY solaria/dev-docker/reviewer:7bd5667558b4
 === invocation
 {
   "argv": [
@@ -279,7 +281,7 @@ docker run --rm -i --platform linux/arm64 --memory 4g --volume "$PWD":/workspace
     "$ROOT/.env",
     "--env",
     "ANTHROPIC_API_KEY",
-    "solaria/dev-docker/reviewer:120364ba0ee5"
+    "solaria/dev-docker/reviewer:7bd5667558b4"
   ],
   "workspace": "mount",
   "workspaceAccess": "read-write",
@@ -296,10 +298,10 @@ docker run --rm -i --platform linux/arm64 --memory 4g --volume "$PWD":/workspace
 === labels
 org.opencontainers.image.description=Reviews pull requests.
 sh.solaria.logical-id=Agent/reviewer
-sh.solaria.resolved-digest=sha256:9f5fb78bb8b78d729eb27da56541a616b5e15c76ccf184c06be2594b54149d52
+sh.solaria.resolved-digest=sha256:afc34bb669847735edc76f1df2d677484ab68c3d45501fc7ebd59373dbf311ae
 sh.solaria.sdk-runtime=node
 sh.solaria.sdk-version=0.3.319
-sh.solaria.spec-digest=sha256:9f5fb78bb8b78d729eb27da56541a616b5e15c76ccf184c06be2594b54149d52
+sh.solaria.spec-digest=sha256:afc34bb669847735edc76f1df2d677484ab68c3d45501fc7ebd59373dbf311ae
 sh.solaria.target=dev-docker
 === secrets
 DOCS_TOKEN,GITHUB_TOKEN

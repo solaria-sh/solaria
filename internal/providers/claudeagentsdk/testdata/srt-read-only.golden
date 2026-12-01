@@ -45,8 +45,8 @@
     "ENABLE_CLAUDEAI_MCP_SERVERS": "false",
     "NODE_USE_ENV_PROXY": "1",
     "SOLARIA_LOGICAL_ID": "Agent/reviewer",
-    "SOLARIA_RESOLVED_DIGEST": "sha256:c365f2643d424bb4f869e248b22cb093ae71b4025607c743a59c7d166b2f7b63",
-    "SOLARIA_SPEC_DIGEST": "sha256:9f5fb78bb8b78d729eb27da56541a616b5e15c76ccf184c06be2594b54149d52",
+    "SOLARIA_RESOLVED_DIGEST": "sha256:f30ef471930472820db01a5bf7603be93df28aa495415a09c5247ceca98991eb",
+    "SOLARIA_SPEC_DIGEST": "sha256:afc34bb669847735edc76f1df2d677484ab68c3d45501fc7ebd59373dbf311ae",
     "SOLARIA_TARGET": "srt-read-only"
   },
   "scratch": {
@@ -76,7 +76,7 @@
   "agent": {
     "logicalId": "Agent/reviewer",
     "target": "srt-read-only",
-    "resolvedDigest": "sha256:c365f2643d424bb4f869e248b22cb093ae71b4025607c743a59c7d166b2f7b63"
+    "resolvedDigest": "sha256:f30ef471930472820db01a5bf7603be93df28aa495415a09c5247ceca98991eb"
   },
   "sdk": {
     "runtime": "node",
@@ -100,6 +100,7 @@
       "Edit",
       "Grep",
       "Read",
+      "TodoWrite",
       "Skill"
     ],
     "allowedTools": [
@@ -107,6 +108,7 @@
       "Grep",
       "Read",
       "Skill",
+      "TodoWrite",
       "mcp__docs__*",
       "mcp__github__get_pull_request"
     ],

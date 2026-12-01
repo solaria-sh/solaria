@@ -159,35 +159,20 @@ const (
 // ToolsSpec lists the tools an agent may use. Tools not listed are not
 // available.
 type ToolsSpec struct {
-	// Builtin tools, by Solaria's host-neutral names. Providers map them to
-	// their host's own tools. There's no list tool: glob lists a directory,
-	// with a pattern such as src/*. Where a host has no glob, as on
-	// gitagent, the agent lists through shell.
-	Builtin []BuiltinTool `json:"builtin,omitempty" jsonschema:"uniqueItems=true"`
+	// Built-in tools, by provider, in each host's own names, such as
+	// claude-agent-sdk: [Bash, Read] and managed-agents: [bash, read]. Each
+	// provider's page lists its host's tools, and a name the host doesn't
+	// have fails validation. In a target whose provider has no list here,
+	// the agent gets no built-in tools, and plan warns; [] gives none
+	// without the warning (ADR 0023).
+	Builtin BuiltinTools `json:"builtin,omitempty"`
 	// MCP servers the agent uses, by reference to McpServer resources.
 	MCP []MCPToolRef `json:"mcp,omitempty"`
 }
 
-// BuiltinTool is a host-neutral built-in tool name.
-type BuiltinTool string
-
-// Built-in tools.
-const (
-	ToolShell     BuiltinTool = "shell"
-	ToolRead      BuiltinTool = "read"
-	ToolWrite     BuiltinTool = "write"
-	ToolEdit      BuiltinTool = "edit"
-	ToolGlob      BuiltinTool = "glob"
-	ToolGrep      BuiltinTool = "grep"
-	ToolWebFetch  BuiltinTool = "web_fetch"
-	ToolWebSearch BuiltinTool = "web_search"
-)
-
-// BuiltinTools lists every built-in tool name.
-var BuiltinTools = []BuiltinTool{
-	ToolShell, ToolRead, ToolWrite, ToolEdit,
-	ToolGlob, ToolGrep, ToolWebFetch, ToolWebSearch,
-}
+// BuiltinTools maps a provider name, such as claude-agent-sdk, to built-in
+// tools in its host's own names.
+type BuiltinTools map[string][]string
 
 // MCPToolRef references an McpServer and narrows which of its tools the agent
 // may call.
@@ -201,10 +186,19 @@ type MCPToolRef struct {
 
 // PermissionsSpec narrows how the agent may use its tools.
 type PermissionsSpec struct {
-	// Tools that need a person's approval before each call: a builtin name,
-	// or server/tool for an MCP tool. On hosts without
-	// approvals in unattended runs, these tools are denied, and plan says so.
-	Ask []string `json:"ask,omitempty" jsonschema:"uniqueItems=true"`
+	// Tools that need a person's approval before each call. On hosts
+	// without approvals in unattended runs, these tools are denied, and plan
+	// says so.
+	Ask *AskSpec `json:"ask,omitempty"`
+}
+
+// AskSpec lists the tools that need approval, split like spec.tools.
+type AskSpec struct {
+	// MCP tools, as server/tool, out of spec.tools.mcp.
+	MCP []string `json:"mcp,omitempty" jsonschema:"uniqueItems=true"`
+	// Built-in tools, by provider, in each host's own names. Each list is
+	// a subset of that provider's spec.tools.builtin.
+	Builtin BuiltinTools `json:"builtin,omitempty"`
 }
 
 // LimitsSpec bounds each run of an agent.
@@ -544,10 +538,11 @@ type AgentOverride struct {
 // ToolsOverride narrows an agent's tools in one target, for example so
 // a shadow stage only reads.
 type ToolsOverride struct {
-	// Built-in tools to keep, out of the agent's spec.tools.builtin. Tools
-	// the agent has but this list leaves out are removed here; an empty list
-	// removes them all. Naming a tool the agent doesn't have is an error.
-	Builtin []BuiltinTool `json:"builtin,omitempty" jsonschema:"uniqueItems=true"`
+	// Built-in tools to keep, in this target's provider's names, out of
+	// the agent's spec.tools.builtin list for that provider. Tools the agent
+	// has but this list leaves out are removed here; an empty list removes
+	// them all. Naming a tool the agent doesn't have is an error.
+	Builtin []string `json:"builtin,omitempty" jsonschema:"uniqueItems=true"`
 	// MCP servers whose tools to narrow. Servers the agent uses but this
 	// list doesn't name are unchanged; a server the agent doesn't use is an
 	// error.
@@ -565,9 +560,19 @@ type MCPToolOverride struct {
 
 // PermissionsOverride tightens an agent's permissions in one target.
 type PermissionsOverride struct {
-	// Tools to add to the agent's permissions.ask: a builtin name, or
-	// server/tool for an MCP tool. The agent's own entries stay.
-	Ask []string `json:"ask,omitempty" jsonschema:"uniqueItems=true"`
+	// Tools to add to the agent's permissions.ask. The agent's own entries
+	// stay.
+	Ask *AskOverride `json:"ask,omitempty"`
+}
+
+// AskOverride lists tools to add to an agent's permissions.ask in one
+// target.
+type AskOverride struct {
+	// MCP tools, as server/tool, out of the agent's tools in this target.
+	MCP []string `json:"mcp,omitempty" jsonschema:"uniqueItems=true"`
+	// Built-in tools, in this target's provider's names, out of the agent's
+	// tools in this target.
+	Builtin []string `json:"builtin,omitempty" jsonschema:"uniqueItems=true"`
 }
 
 // ModelOverride replaces some of an agent's model fields.

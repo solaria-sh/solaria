@@ -35,7 +35,7 @@ The build context stays in `.solaria/gitagent/<target>/<agent>/` for inspection.
 |---|---|
 | `model.preferred`, `model.fallback` | `model.preferred`, `model.fallback` |
 | `model.effort` | ignored, with a warning: gitagent sets reasoning through its model profile |
-| `tools.builtin` | `shell`, `read`, `write` and `edit` map to gitagent's tools. `glob` and `grep` have none, so the agent searches through `shell`. `web_fetch` and `web_search` aren't available. Plan warns about each. |
+| `tools.builtin.gitagent` | gitagent's own tools, as written ([ADR 0023](../adr/0023-provider-native-builtin-tools.md)): `apply_patch`, `exec`, `image_read`, `memory`, `plan`, `read_file`, `str_replace`, `subagent`, `workflow`, `write_file` and `write_stdin`. `skill` and `todo` are always on, so listing them changes nothing. gitagent has no file search or web tools; an agent searches through `exec`. |
 | `tools.mcp` | `mcp_servers`. A remote is used when the server has one, so the agent reaches the same server it would on a cloud host; otherwise `npx` or `uvx` runs the package. |
 | `allowTools` | `--allowed-tools` when every MCP ref lists `allowTools`, or `--disallowed-tools` for the built-ins the agent leaves out when none do. A mix can't be expressed, so plan fails. |
 | `permissions.ask` | the tool is denied: nobody can approve during an unattended run |

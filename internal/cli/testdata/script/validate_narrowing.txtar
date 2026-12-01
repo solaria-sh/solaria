@@ -11,14 +11,15 @@ exec solaria digest -t shadow
 cmp stdout shadow-digest.txt
 
 -- want.txt --
-wide.yaml:10:25: error: spec.overrides.reviewer.tools.builtin[1]: Agent "reviewer" doesn't have "write", and an override can only remove tools
+wide.yaml:10:25: error: spec.overrides.reviewer.tools.builtin[1]: Agent "reviewer" doesn't have "write" in spec.tools.builtin.stub, and an override can only remove tools
 wide.yaml:12:19: error: spec.overrides.reviewer.tools.mcp[0].ref: Agent "reviewer" doesn't use McpServer "ticketing", and an override can only remove tools
 wide.yaml:13:60: error: spec.overrides.reviewer.tools.mcp[1].allowTools[1]: "merge" is not in Agent "reviewer"'s allowTools of "git-host", and an override can only remove tools
 wide.yaml:14:19: error: spec.overrides.reviewer.tools.mcp[2].ref: McpServer "git-host" is narrowed twice
-wide.yaml:16:15: error: spec.overrides.reviewer.permissions.ask[0]: "shell" is not one of Agent "reviewer"'s tools in this target
+wide.yaml:16:25: error: spec.overrides.reviewer.permissions.ask.builtin[0]: "shell" is not one of Agent "reviewer"'s built-in tools in this target
+wide.yaml:16:39: error: spec.overrides.reviewer.permissions.ask.mcp[0]: "ticketing/create_ticket" is not one of Agent "reviewer"'s MCP tools in this target
 -- shadow-digest.txt --
 AGENT           SPEC DIGEST                                                              RESOLVED DIGEST
-Agent/reviewer  sha256:bfe948591e46a277421d90c19a0849b44ad0b5cedf010e17238347ab01000a46  sha256:c6dadff191e525bc4060924633ee396ce5947430c0a734d7d3ef7ffdf508012d
+Agent/reviewer  sha256:7aeed32de5608418e24cae04843c35237d6980d8a191df2c1b9ee3c9f47c396d  sha256:1e050806b63f7b95e53a498cf758701343e6ccfa3c6d846ab5b6f816d20d17f5
 -- agent.yaml --
 apiVersion: solaria.sh/v1alpha1
 kind: Agent
@@ -27,11 +28,11 @@ spec:
   instructions: [role.md]
   model: {preferred: "anthropic:claude-sonnet-5-5"}
   tools:
-    builtin: [shell, read, grep]
+    builtin: {stub: [shell, read, grep]}
     mcp:
       - {ref: git-host, allowTools: [get_pull_request, add_comment]}
   permissions:
-    ask: [git-host/add_comment]
+    ask: {mcp: [git-host/add_comment]}
 -- role.md --
 You review pull requests.
 -- servers.yaml --
@@ -74,4 +75,4 @@ spec:
           - {ref: git-host, allowTools: [get_pull_request, merge]}
           - {ref: git-host, allowTools: [get_pull_request]}
       permissions:
-        ask: [shell]
+        ask: {builtin: [shell], mcp: [ticketing/create_ticket]}
