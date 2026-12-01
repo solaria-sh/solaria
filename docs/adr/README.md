@@ -28,5 +28,6 @@ Each significant design decision is recorded here using [MADR](https://adr.githu
 | [0022](0022-environment-setup-steps.md) | Environments run setup steps before the agent starts; repositories stop being a primitive | accepted |
 | [0023](0023-provider-native-builtin-tools.md) | Built-in tools use each host's own names, listed per provider | accepted |
 | [0024](0024-agents-run-as-jobs-or-services.md) | Agents run as jobs or as services | proposed |
+| [0025](0025-docker-agent-provider.md) | The `docker-agent` provider: Docker Agent in a container, as jobs and A2A services | proposed |
 
 ADRs 0005–0009 were revised on 2026-11-04 with findings from the [M1 spikes](../spikes/). ADR 0008 records the digest input format since M3.
