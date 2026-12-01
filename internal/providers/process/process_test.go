@@ -340,6 +340,13 @@ func TestPreludeIsolates(t *testing.T) {
 		"ANTHROPIC_BASE_URL=http://leak.example",
 		"CLAUDE_CODE_USE_BEDROCK=1",
 		"CLAUDE_CONFIG_DIR=" + filepath.Join(work, "real-config"),
+		// The Anthropic profile (ADR 0014): its directory and name, and
+		// every variable the directory falls back to.
+		"ANTHROPIC_CONFIG_DIR=" + filepath.Join(work, "real-anthropic"),
+		"ANTHROPIC_PROFILE=default",
+		"XDG_CONFIG_HOME=" + filepath.Join(work, "real-home", ".config"),
+		"APPDATA=" + filepath.Join(work, "real-home", "AppData", "Roaming"),
+		"USERPROFILE=" + filepath.Join(work, "real-home"),
 		"MCP_TOKEN=from-caller",
 		"LEAK_ME=1",
 	}
@@ -382,6 +389,9 @@ func TestPreludeIsolates(t *testing.T) {
 				if got := env[name]; !samePath(got, want) {
 					t.Errorf("%s = %q, want %q", name, got, want)
 				}
+			}
+			if dir := anthropicConfigDir(env); !strings.HasPrefix(dir, root) {
+				t.Errorf("the Anthropic profile directory is %s, outside the run's scratch %s", dir, root)
 			}
 			if !strings.HasPrefix(root, tmp) {
 				t.Errorf("scratch %s isn't under the caller's temp directory %s", root, tmp)
@@ -559,6 +569,28 @@ func TestPreludeSetup(t *testing.T) {
 			}
 		})
 	}
+}
+
+// anthropicConfigDir is where the Anthropic SDKs and Claude Code look for
+// the profile directory (~/.config/anthropic), given a run's environment:
+// ANTHROPIC_CONFIG_DIR, then on Windows APPDATA or USERPROFILE, then
+// XDG_CONFIG_HOME, then HOME. Checked against anthropic-sdk-go's
+// config.defaultConfigDir and Claude Code 2.1.332 (ADR 0014). env's
+// names are upper case.
+func anthropicConfigDir(env map[string]string) string {
+	if d := env["ANTHROPIC_CONFIG_DIR"]; d != "" {
+		return d
+	}
+	if runtime.GOOS == "windows" {
+		if d := env["APPDATA"]; d != "" {
+			return filepath.Join(d, "Anthropic")
+		}
+		return filepath.Join(env["USERPROFILE"], "AppData", "Roaming", "Anthropic")
+	}
+	if d := env["XDG_CONFIG_HOME"]; d != "" {
+		return filepath.Join(d, "anthropic")
+	}
+	return filepath.Join(env["HOME"], ".config", "anthropic")
 }
 
 func samePath(a, b string) bool {
