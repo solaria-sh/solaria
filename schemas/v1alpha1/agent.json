@@ -259,7 +259,7 @@
           },
           "type": "array",
           "uniqueItems": true,
-          "description": "Builtin tools, by Solaria's host-neutral names. Providers map them to their host's own tools."
+          "description": "Builtin tools, by Solaria's host-neutral names. Providers map them to their host's own tools. There's no list tool: glob lists a directory, with a pattern such as src/*. Where a host has no glob, as on gitagent, the agent lists through shell."
         },
         "mcp": {
           "items": {

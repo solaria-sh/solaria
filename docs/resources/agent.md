@@ -24,7 +24,7 @@ The same rules are in the [JSON Schema](../../schemas/v1alpha1/), which `solaria
 | `spec.model.fallback` | list of strings |  | Fallback models, tried in order on hosts that support fallback. Each matches `^[a-z][a-z0-9-]*:[^ ]+$`. |
 | `spec.model.effort` | `low` or `medium` or `high` or `xhigh` or `max` |  | How much reasoning the model should spend. Providers map it to the closest setting their host has. |
 | `spec.tools` | object |  | Tools the agent may use. |
-| `spec.tools.builtin` | list of `shell` or `read` or `write` or `edit` or `glob` or `grep` or `web_fetch` or `web_search` |  | Builtin tools, by Solaria's host-neutral names. Providers map them to their host's own tools. |
+| `spec.tools.builtin` | list of `shell` or `read` or `write` or `edit` or `glob` or `grep` or `web_fetch` or `web_search` |  | Builtin tools, by Solaria's host-neutral names. Providers map them to their host's own tools. There's no list tool: glob lists a directory, with a pattern such as src/*. Where a host has no glob, as on gitagent, the agent lists through shell. |
 | `spec.tools.mcp` | list of objects |  | MCP servers the agent uses, by reference to McpServer resources. |
 | `spec.tools.mcp[].ref` | string | yes | Name of an McpServer resource. |
 | `spec.tools.mcp[].allowTools` | list of strings |  | The server's tools this agent may call. When omitted, every tool the server offers is allowed. At least 1. |

@@ -160,7 +160,9 @@ const (
 // available.
 type ToolsSpec struct {
 	// Builtin tools, by Solaria's host-neutral names. Providers map them to
-	// their host's own tools.
+	// their host's own tools. There's no list tool: glob lists a directory,
+	// with a pattern such as src/*. Where a host has no glob, as on
+	// gitagent, the agent lists through shell.
 	Builtin []BuiltinTool `json:"builtin,omitempty" jsonschema:"uniqueItems=true"`
 	// MCP servers the agent uses, by reference to McpServer resources.
 	MCP []MCPToolRef `json:"mcp,omitempty"`
