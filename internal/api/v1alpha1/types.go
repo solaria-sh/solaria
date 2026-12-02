@@ -673,6 +673,23 @@ type MCPRemote struct {
 	URL string `json:"url" jsonschema:"required,format=uri"`
 	// Headers sent with every request.
 	Headers []KeyValue `json:"headers,omitempty"`
+	// OAuth says the server signs users in with MCP OAuth. Each target
+	// signs in with solaria mcp login, and a Vault credential with oauth
+	// grants the sign-in to agents; no token goes in the configuration
+	// (ADR 0025). The remote can't also send an Authorization header.
+	OAuth *RemoteOAuth `json:"oauth,omitempty"`
+}
+
+// RemoteOAuth is how a target signs in to a remote with MCP OAuth. Most
+// servers need no fields: oauth: {}.
+type RemoteOAuth struct {
+	// Scopes to ask for. Empty means those the server's metadata
+	// advertises.
+	Scopes []string `json:"scopes,omitempty" jsonschema:"uniqueItems=true"`
+	// Client ID registered with the server's authorization server. Empty
+	// means Solaria's client ID metadata document, where the authorization
+	// server accepts one, or else dynamic client registration.
+	ClientID string `json:"clientId,omitempty"`
 }
 
 // RemoteType is a remote MCP transport.
@@ -724,13 +741,18 @@ type VaultSpec struct {
 	Credentials []Credential `json:"credentials" jsonschema:"required,minItems=1"`
 }
 
-// Credential is one secret and what it unlocks.
+// Credential is one secret, or one MCP OAuth sign-in, and what it unlocks.
+// Set exactly one of secretRef and oauth.
 type Credential struct {
 	// Name of the credential, unique in the vault.
 	Name string `json:"name" jsonschema:"required,pattern=^[a-z0-9]([-a-z0-9]*[a-z0-9])?$,maxLength=63"`
 	// Name of the secret that holds the value, in the target's secret
 	// source (a variable or a dotenv entry).
-	SecretRef string `json:"secretRef" jsonschema:"required,pattern=^[A-Z_][A-Z0-9_]*$"`
+	SecretRef string `json:"secretRef,omitempty" jsonschema:"pattern=^[A-Z_][A-Z0-9_]*$"`
+	// Grants the target's MCP OAuth sign-in to an McpServer whose remote
+	// declares oauth. The tokens come from solaria mcp login, never from
+	// the configuration (ADR 0025).
+	OAuth *CredentialOAuth `json:"oauth,omitempty"`
 	// What the credential unlocks: an MCP server, or an environment
 	// variable of the run.
 	For CredentialTarget `json:"for" jsonschema:"required"`
@@ -744,6 +766,10 @@ type CredentialTarget struct {
 	// An environment variable the run gets, set to the secret's value.
 	Env string `json:"env,omitempty" jsonschema:"pattern=^[A-Z_][A-Z0-9_]*$"`
 }
+
+// CredentialOAuth grants a target's MCP OAuth sign-in. It has no fields:
+// oauth: {}.
+type CredentialOAuth struct{}
 
 // ServerRef references an McpServer resource.
 type ServerRef struct {

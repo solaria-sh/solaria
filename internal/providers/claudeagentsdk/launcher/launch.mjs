@@ -68,7 +68,7 @@ function options(bundle, env) {
   for (const s of Object.values(o.mcpServers)) {
     for (const key of ["env", "headers"]) {
       for (const [k, v] of Object.entries(s[key] ?? {})) {
-        if (v !== null && typeof v === "object") s[key][k] = env[v.secretRef];
+        if (v !== null && typeof v === "object") s[key][k] = (v.prefix ?? "") + env[v.secretRef];
       }
     }
   }

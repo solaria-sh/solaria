@@ -126,7 +126,7 @@ func (r *renderer) render() error {
 	})
 
 	b.Invocation = r.invocation()
-	b.Run = container.ShellCommand(b.Invocation.Argv)
+	b.Run = container.RunLine(a.Target, b.Invocation)
 	b.Labels = map[string]string{
 		labelPrefix + "logical-id":      a.ID(),
 		labelPrefix + "target":          a.Target,
@@ -262,6 +262,13 @@ func (r *renderer) mcpServer(name string, s v1alpha1.McpServerSpec) mcpServer {
 				continue
 			}
 			m := mcpServer{URL: rem.URL, Headers: r.values(rem.Headers)}
+			if rem.OAuth != nil {
+				// The access token from solaria mcp token (ADR 0025).
+				if m.Headers == nil {
+					m.Headers = map[string]string{}
+				}
+				m.Headers["Authorization"] = "Bearer ${" + resolve.SignInEnv(name) + "}"
+			}
 			if rem.Type == v1alpha1.RemoteSSE {
 				m.Type = "sse"
 			}
@@ -427,6 +434,11 @@ func (r *renderer) invocation() *state.Invocation {
 	for _, k := range modelKeys(a.Definition.Model) {
 		parts = append(parts, "--env", k)
 		inv.Env = append(inv.Env, k)
+	}
+	inv.SignIns = container.SignInTokens(a)
+	for _, t := range inv.SignIns {
+		parts = append(parts, "--env", t.Env)
+		inv.Env = append(inv.Env, t.Env)
 	}
 	id := provider.IdentityEnv(a)
 	for _, k := range slices.Sorted(maps.Keys(id)) {

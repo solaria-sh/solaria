@@ -21,7 +21,7 @@ The stub has no real tools, so it accepts a made-up set in `tools.builtin.stub`:
 
 ## Capabilities
 
-`stub` accepts every model, MCP transport and sandbox form, and supports fallback models, approvals and output schemas. It schedules nothing, so a target that lists a [routine](../concepts.md#routines) fails plan. Destroy deletes the files.
+`stub` accepts every model, MCP transport and sandbox form, and supports fallback models, approvals and output schemas. It schedules nothing, so a target that lists a [routine](../concepts.md#routines) fails plan, and it can't take an [MCP OAuth sign-in](../concepts.md#signing-in-to-mcp-servers), so an agent that needs one fails plan too. Destroy deletes the files.
 
 ## Settings
 

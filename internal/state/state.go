@@ -230,9 +230,23 @@ type Invocation struct {
 	Env []string `json:"env,omitempty"`
 	// EnvFile is the dotenv file the command reads secrets from.
 	EnvFile string `json:"envFile,omitempty"`
+	// SignIns lists the MCP OAuth access tokens the command reads from the
+	// caller's environment, which the caller sets with solaria mcp token
+	// (ADR 0025). Env lists their variables too.
+	SignIns []SignInToken `json:"signIns,omitempty"`
 	// Result names the format of what the command prints on stdout, when
 	// it's a format Solaria defines.
 	Result string `json:"result,omitempty"`
+}
+
+// SignInToken is a variable a run reads an MCP OAuth access token from.
+type SignInToken struct {
+	// Env is the variable.
+	Env string `json:"env"`
+	// Server is the McpServer's name.
+	Server string `json:"server"`
+	// URL is the remote's URL, which the target's sign-in is kept under.
+	URL string `json:"url"`
 }
 
 // How an Invocation finds its workspace.

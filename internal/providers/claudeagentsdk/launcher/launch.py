@@ -132,7 +132,7 @@ def options(bundle, env):
         for key in ("env", "headers"):
             for k, v in (server.get(key) or {}).items():
                 if isinstance(v, dict):
-                    server[key][k] = env[v["secretRef"]]
+                    server[key][k] = v.get("prefix", "") + env[v["secretRef"]]
     if "plugins" in o:
         o["plugins"] = [dict(p, path=os.path.join(HERE, p["path"])) for p in o["plugins"]]
     out = {OPTION_NAMES[k]: v for k, v in o.items()}

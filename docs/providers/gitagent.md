@@ -42,6 +42,7 @@ The build context stays in `.solaria/gitagent/<target>/<agent>/` for inspection.
 | `limits` | `maxTurns` and `timeout` become `max_turns` and `timeout_s`. gitagent has no token or cost cap, so `maxTokens` and `maxBudgetUsd` aren't enforced; plan warns. |
 | `output.schema` | not supported; plan fails |
 | `secretRef` | `${NAME}` in `gitagent.yaml`; the run command passes the variable from the secret source |
+| A remote's `oauth` | `Authorization: Bearer ${SOLARIA_MCP_OAUTH_<SERVER>}` in `gitagent.yaml`. The run command sets the variable with `solaria mcp token` and passes it with `--env` ([Signing in to MCP servers](../concepts.md#signing-in-to-mcp-servers)). |
 | `telemetry` | `OTEL_*` variables in the run command. gitagent doesn't read `OTEL_RESOURCE_ATTRIBUTES` yet, so the identity and `resourceAttributes` set there don't reach its traces. |
 | `workspace.access: read-only` | the workspace is mounted `:ro` |
 | Environment `setup` | the image's entrypoint, `/usr/local/bin/solaria-setup`, runs each step with `sh -e` in `/workspace`, then starts gitagent. A step gets `PATH`, `HOME` and its own variables. Its secrets reach the container under their own names, and the entrypoint unsets those gitagent isn't given before it starts gitagent. A failed step exits 2 and names the step on stderr. The workspace is mounted `:ro` when the agent's is read-only, so setup with a read-only workspace fails plan. |

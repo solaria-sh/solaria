@@ -44,6 +44,9 @@ func Validate(set *config.Set) diag.List {
 	for _, r := range set.Kind(v1alpha1.KindVault) {
 		diags = append(diags, vault(set, r)...)
 	}
+	for _, r := range set.Kind(v1alpha1.KindMcpServer) {
+		diags = append(diags, mcpServer(r)...)
+	}
 	for _, r := range set.Kind(v1alpha1.KindRoutine) {
 		diags = append(diags, routine(set, r)...)
 	}
@@ -70,6 +73,9 @@ func vault(set *config.Set, r *config.Resource) diag.List {
 		}
 		m := c.For.MCPServer
 		if m == nil {
+			if c.OAuth != nil {
+				errorf(at("oauth"), "spec.credentials[%d].oauth: a sign-in unlocks an MCP server; set for.mcpServer, or use secretRef for a variable", i)
+			}
 			continue
 		}
 		srv := set.Lookup(v1alpha1.KindMcpServer, m.Ref)
@@ -78,6 +84,10 @@ func vault(set *config.Set, r *config.Resource) diag.List {
 			errorf(at("for", "mcpServer", "ref"), "spec.credentials[%d].for.mcpServer.ref: no McpServer named %q", i, m.Ref)
 		case srv == nil:
 			// The server exists but failed to load; its own errors say why.
+		case c.OAuth != nil:
+			if !signsIn(srv.McpServer().Spec) {
+				errorf(at("oauth"), "spec.credentials[%d].oauth: McpServer %q doesn't sign in with MCP OAuth; set oauth on the remote it connects to, or use secretRef", i, m.Ref)
+			}
 		case !slices.Contains(resolve.ServerSecrets(srv.McpServer().Spec), c.SecretRef):
 			errorf(at("secretRef"), "spec.credentials[%d].secretRef: McpServer %q doesn't use secret %q in a header or a package variable", i, m.Ref, c.SecretRef)
 		}
@@ -183,7 +193,10 @@ func vaultRefs(set *config.Set, r *config.Resource, mcp map[string]*v1alpha1.MCP
 			continue
 		}
 		for _, c := range vr.Vault().Spec.Credentials {
-			if c.For.MCPServer != nil {
+			switch {
+			case c.For.MCPServer != nil && c.OAuth != nil:
+				granted[c.For.MCPServer.Ref+"/"] = true
+			case c.For.MCPServer != nil:
 				granted[c.For.MCPServer.Ref+"/"+c.SecretRef] = true
 			}
 		}
@@ -198,11 +211,19 @@ func vaultRefs(set *config.Set, r *config.Resource, mcp map[string]*v1alpha1.MCP
 		if srv == nil || mcp[ref.Ref] != &t.MCP[i] {
 			continue // missing or a duplicate, reported above
 		}
+		p := r.Pos("spec", "tools", "mcp", strconv.Itoa(i), "ref")
+		if signsIn(srv.McpServer().Spec) {
+			switch {
+			case len(spec.Vaults) == 0:
+				diags = append(diags, diag.Warnf(r.File, p, "spec.tools.mcp[%d]: McpServer %q signs in with MCP OAuth, and the agent gets the target's sign-in; grant it through a Vault credential with oauth in spec.vaults to scope it to this agent", i, ref.Ref))
+			case !granted[ref.Ref+"/"]:
+				diags = append(diags, diag.Errorf(r.File, p, "spec.tools.mcp[%d]: McpServer %q signs in with MCP OAuth, and none of the agent's vaults grants the sign-in; add a credential with oauth for that server", i, ref.Ref))
+			}
+		}
 		secrets := resolve.ServerSecrets(srv.McpServer().Spec)
 		if len(secrets) == 0 {
 			continue
 		}
-		p := r.Pos("spec", "tools", "mcp", strconv.Itoa(i), "ref")
 		if len(spec.Vaults) == 0 {
 			diags = append(diags, diag.Warnf(r.File, p, "spec.tools.mcp[%d]: McpServer %q gets %s straight from the secret source; grant it through a Vault in spec.vaults to scope it to this agent", i, ref.Ref, quoteList(secrets)))
 			continue
@@ -210,6 +231,31 @@ func vaultRefs(set *config.Set, r *config.Resource, mcp map[string]*v1alpha1.MCP
 		for _, sec := range secrets {
 			if !granted[ref.Ref+"/"+sec] {
 				diags = append(diags, diag.Errorf(r.File, p, "spec.tools.mcp[%d]: McpServer %q needs secret %q, and none of the agent's vaults grants it for that server", i, ref.Ref, sec))
+			}
+		}
+	}
+	return diags
+}
+
+// signsIn reports whether the remote a server's agents connect to declares
+// MCP OAuth (ADR 0025).
+func signsIn(spec v1alpha1.McpServerSpec) bool {
+	r := resolve.PreferredRemote(spec)
+	return r != nil && r.OAuth != nil
+}
+
+// mcpServer checks what a server's remotes declare: one that signs in
+// with MCP OAuth gets its Authorization header from the sign-in.
+func mcpServer(r *config.Resource) diag.List {
+	var diags diag.List
+	for i, rem := range r.McpServer().Spec.Remotes {
+		if rem.OAuth == nil {
+			continue
+		}
+		for j, h := range rem.Headers {
+			if strings.EqualFold(h.Name, "Authorization") {
+				diags = append(diags, diag.Errorf(r.File, r.Pos("spec", "remotes", strconv.Itoa(i), "headers", strconv.Itoa(j), "name"),
+					"spec.remotes[%d].headers[%d]: the remote signs in with oauth, which sets the Authorization header; remove the header or oauth", i, j))
 			}
 		}
 	}

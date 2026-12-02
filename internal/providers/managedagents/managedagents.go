@@ -59,6 +59,7 @@ import (
 	"github.com/solaria-sh/solaria/internal/provider"
 	"github.com/solaria-sh/solaria/internal/providers/container"
 	"github.com/solaria-sh/solaria/internal/resolve"
+	"github.com/solaria-sh/solaria/internal/signin"
 	"github.com/solaria-sh/solaria/internal/state"
 	"github.com/solaria-sh/solaria/internal/version"
 )
@@ -101,7 +102,7 @@ func NewWithClient(opts provider.Options, client anthropic.Client, d Docker) *Pr
 	if log == nil {
 		log = io.Discard
 	}
-	return &Provider{env: opts.Target, workDir: opts.WorkDir, log: log, client: client, docker: d}
+	return &Provider{env: opts.Target, workDir: opts.WorkDir, log: log, client: client, docker: d, signIns: opts.SignIns}
 }
 
 // Provider is the managed-agents provider.
@@ -110,6 +111,9 @@ type Provider struct {
 	log          io.Writer
 	client       anthropic.Client
 	docker       Docker
+	// signIns holds the targets' MCP OAuth sign-ins, which apply hands to
+	// host vaults (ADR 0025).
+	signIns signin.Store
 	// tools holds the tools of each Environment's worker-run MCP servers,
 	// by Environment and server: what its state records, from
 	// PlanEnvironment, then what ApplyEnvironment lists. The engine plans

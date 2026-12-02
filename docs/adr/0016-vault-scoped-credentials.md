@@ -96,3 +96,4 @@ spec:
 - [ADR 0014](0014-process-placement-and-claude-agent-sdk.md): the launcher's allowlist and the invocation.
 - [Managed Agents overview](https://platform.claude.com/docs/en/managed-agents/overview), for vaults attached when a session starts.
 - [ADR 0017](0017-run-inputs.md): the `gitHost` target, for repository clones, which [ADR 0022](0022-environment-setup-steps.md) removed.
+- [ADR 0025](0025-mcp-oauth-sign-in.md): a credential may set `oauth: {}` instead of `secretRef`, granting the target's MCP OAuth sign-in to a server; on Managed Agents it becomes an `mcp_oauth` credential.

@@ -20,7 +20,8 @@ The same rules are in the [JSON Schema](../../schemas/v1alpha1/), which `solaria
 | `spec.description` | string |  | Description of the vault. |
 | `spec.credentials` | list of objects | yes | Credentials in the vault, each with a unique name. At least 1. |
 | `spec.credentials[].name` | string | yes | Name of the credential, unique in the vault. Matches `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`. |
-| `spec.credentials[].secretRef` | string | yes | Name of the secret that holds the value, in the target's secret source (a variable or a dotenv entry). Matches `^[A-Z_][A-Z0-9_]*$`. |
+| `spec.credentials[].secretRef` | string |  | Name of the secret that holds the value, in the target's secret source (a variable or a dotenv entry). Matches `^[A-Z_][A-Z0-9_]*$`. |
+| `spec.credentials[].oauth` | object |  | Grants the target's MCP OAuth sign-in to an McpServer whose remote declares oauth. The tokens come from solaria mcp login, never from the configuration (ADR 0025). |
 | `spec.credentials[].for` | object | yes | What the credential unlocks: an MCP server, or an environment variable of the run. |
 | `spec.credentials[].for.mcpServer` | object |  | An MCP server that uses this secret in a header or a package variable, by reference to an McpServer resource. |
 | `spec.credentials[].for.mcpServer.ref` | string | yes | Name of an McpServer resource. |

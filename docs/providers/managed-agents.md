@@ -66,11 +66,14 @@ Apply keeps one host vault per [Vault](../concepts.md#credentials-and-vaults) an
 | Vault credential | Host credential |
 |---|---|
 | `for: {mcpServer: …}` | a static bearer token for the server's remote URL. The host sends `Authorization: Bearer <token>`, so the server must take the secret in its `Authorization` header, or plan fails. A leading `Bearer ` in the value is dropped, so one value works here and where a launcher sends the header as it is. A secret only a package uses isn't stored: on `cloud` it gets a warning, since Managed Agents runs no MCP packages, and for a server on the `self-hosted` worker the worker passes it to the server itself. |
+| `oauth: {}` with `for: {mcpServer: …}` | an `mcp_oauth` credential for the server's remote URL, holding the target's [sign-in](../concepts.md#signing-in-to-mcp-servers): the access token and its expiry, and the refresh token with the client ID, token endpoint, resource and scopes, so the host refreshes the access token on its own. |
 | `for: {env: NAME}` | an environment variable `NAME`. The sandbox holds a placeholder, and the host puts the value into outbound requests to any host the agent's Environment allows in `spec.network`. |
 
 Sessions attach the vaults when they start; Solaria doesn't start sessions. `solaria status -t <target> -a <agent>` lists the vault IDs, and `status -o json` has them as each agent's `vaults`.
 
 State and plans hold credential names, secret names and targets, never values, so Solaria can't tell when a value changes. Apply sends a value when its credential is created, or when its secret or target changes. After changing a value in the secret source, run `solaria apply --rotate-secrets` to send every value again; `plan --rotate-secrets` shows what that does. Every value is read before the first host call, so a missing secret changes nothing.
+
+A sign-in comes from the keychain, where `solaria mcp login <server> -t <target>` puts it, not from the secret source ([ADR 0025](../adr/0025-mcp-oauth-sign-in.md)). Apply sends it when its credential is created, and with `--rotate-secrets`, which replaces the credential, since the host can't change its client ID. Once the host holds it, apply deletes it from the keychain: refresh tokens work once, so the host and this machine can't both refresh it. Plan fails when apply must send a sign-in the keychain doesn't have, naming the command to run. `solaria mcp status -t <target>` asks the host whether each sign-in still works; when it says `invalid`, sign in again and apply with `--rotate-secrets`. An agent whose MCP server signs in and that lists no `vaults` gets a warning.
 
 ## Routines
 

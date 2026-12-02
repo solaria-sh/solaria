@@ -69,10 +69,14 @@ type Vault struct {
 }
 
 // Credential is one credential of a vault. Exactly one of MCPServer and Env
-// is set.
+// is set, and exactly one of SecretRef and OAuth. Both are left out when
+// empty, so credentials with a secret hash as they did before OAuth
+// existed (ADR 0025).
 type Credential struct {
 	Name      string `json:"name"`
-	SecretRef string `json:"secretRef"`
+	SecretRef string `json:"secretRef,omitempty"`
+	// OAuth grants the target's MCP OAuth sign-in for MCPServer.
+	OAuth     bool   `json:"oauth,omitempty"`
 	MCPServer string `json:"mcpServer,omitempty"`
 	Env       string `json:"env,omitempty"`
 }

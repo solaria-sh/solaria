@@ -193,6 +193,9 @@ func (r *renderer) dockerArgv() []string {
 			argv = append(argv, "--env", s)
 		}
 	}
+	for _, t := range container.SignInTokens(a) {
+		argv = append(argv, "--env", t.Env)
+	}
 	return append(argv, "--env", "ANTHROPIC_API_KEY", d.Image)
 }
 

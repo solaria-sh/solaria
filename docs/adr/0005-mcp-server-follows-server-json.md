@@ -60,4 +60,4 @@ Tests cover transport selection for every provider and placement, including the 
 - [MCP transports, 2025-11-25 specification](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports)
 - [`server.json` format](https://github.com/modelcontextprotocol/registry/blob/main/docs/reference/server-json/generic-server-json.md)
 - [Managed Agents MCP connector](https://platform.claude.com/docs/en/managed-agents/mcp-connector)
-- Spikes: [gitagent v3](../spikes/2026-11-gitagent-v3.md), [Managed Agents API](../spikes/2026-11-managed-agents-api.md). Revised 2026-11-04: transport table and credentials. Revised 2026-11-14: stdio on `managed-agents/self-hosted` (ADR 0021).
+- Spikes: [gitagent v3](../spikes/2026-11-gitagent-v3.md), [Managed Agents API](../spikes/2026-11-managed-agents-api.md). Revised 2026-11-04: transport table and credentials. Revised 2026-11-14: stdio on `managed-agents/self-hosted` (ADR 0021). Revised 2026-12-02: a remote may set `oauth`, a Solaria field, to sign in with MCP OAuth ([ADR 0025](0025-mcp-oauth-sign-in.md)).

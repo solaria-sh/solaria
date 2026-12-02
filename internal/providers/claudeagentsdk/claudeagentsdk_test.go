@@ -71,7 +71,7 @@ func golden(a *resolve.Agent, b *bundle, root string) string {
 	}
 	if d := b.Docker; d != nil {
 		inv, _ := json.MarshalIndent(b.invocation(a, d.Argv, state.WorkspaceMount), "", "  ")
-		fmt.Fprintf(&s, "=== image\n%s for %s\n=== run\n%s\n=== invocation\n%s\n=== labels\n", d.Image, d.Platform, container.ShellCommand(d.Argv), inv)
+		fmt.Fprintf(&s, "=== image\n%s for %s\n=== run\n%s\n=== invocation\n%s\n=== labels\n", d.Image, d.Platform, container.RunLine(a.Target, b.invocation(a, d.Argv, state.WorkspaceMount)), inv)
 		for _, k := range slices.Sorted(maps.Keys(d.Labels)) {
 			fmt.Fprintf(&s, "%s=%s\n", k, d.Labels[k])
 		}
@@ -98,6 +98,7 @@ func TestRenderGolden(t *testing.T) {
 		{"python", "python", "ci"},
 		{"docker", "full", "dev-docker"},
 		{"python-docker", "python", "ci-docker"},
+		{"vault", "vault", "ci"},
 		{"vault-docker", "vault", "ci-docker"},
 		{"srt", "full", "dev-srt"},
 		{"srt-read-only", "full", "srt-read-only"},

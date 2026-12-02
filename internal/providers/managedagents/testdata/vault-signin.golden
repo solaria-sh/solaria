@@ -1,0 +1,289 @@
+### create
+--- plan
+Target ma-cloud (managed-agents/cloud)
+
+  + Environment/python
+
+  + Vault/tools
+      note: stores 2 credentials from the environment variables
+      note: stores Target "ma-cloud"'s sign-in to https://mcp.tracker.example/mcp, which the host refreshes; the keychain then forgets it
+      note: sessions of Agent/reviewer attach it when they start
+
+  + Agent/reviewer
+      resolvedDigest: sha256:858496d46716
+
+Plan: 3 to create, 0 to update, 0 to replace, 0 to delete or archive.
+--- apply requests
+POST /v1/environments
+  {
+    "config": {
+      "networking": {
+        "allow_mcp_servers": true,
+        "allow_package_managers": true,
+        "allowed_hosts": [
+          "pypi.org"
+        ],
+        "type": "limited"
+      },
+      "packages": {
+        "apt": [],
+        "cargo": [],
+        "gem": [],
+        "go": [],
+        "npm": [],
+        "pip": [
+          "ruff==0.9.0"
+        ],
+        "type": "packages"
+      },
+      "type": "cloud"
+    },
+    "description": "Solaria target ma-cloud, Environment python",
+    "metadata": {
+      "solaria_environment": "python",
+      "solaria_target": "ma-cloud"
+    },
+    "name": "solaria-test-ma-cloud"
+  }
+POST /v1/vaults
+  {
+    "display_name": "solaria-test-ma-cloud/tools",
+    "metadata": {
+      "solaria_logical_id": "Vault/tools",
+      "solaria_target": "ma-cloud"
+    }
+  }
+POST /v1/vaults/vlt_02/credentials
+  {
+    "auth": {
+      "mcp_server_url": "https://docs.example.com/mcp",
+      "token": "***",
+      "type": "static_bearer"
+    },
+    "display_name": "docs",
+    "metadata": {
+      "solaria_credential": "docs",
+      "solaria_logical_id": "Vault/tools"
+    }
+  }
+POST /v1/vaults/vlt_02/credentials
+  {
+    "auth": {
+      "networking": {
+        "type": "unrestricted"
+      },
+      "secret_name": "GH_TOKEN",
+      "secret_value": "***",
+      "type": "environment_variable"
+    },
+    "display_name": "gh",
+    "metadata": {
+      "solaria_credential": "gh",
+      "solaria_logical_id": "Vault/tools"
+    }
+  }
+POST /v1/vaults/vlt_02/credentials
+  {
+    "auth": {
+      "access_token": "***",
+      "expires_at": "2099-01-01T00:00:00Z",
+      "mcp_server_url": "https://mcp.tracker.example/mcp",
+      "refresh": {
+        "client_id": "https://solaria.sh/oauth/client.json",
+        "refresh_token": "***",
+        "resource": "https://mcp.tracker.example/mcp",
+        "scope": "read",
+        "token_endpoint": "https://auth.tracker.example/token",
+        "token_endpoint_auth": {
+          "type": "none"
+        }
+      },
+      "type": "mcp_oauth"
+    },
+    "display_name": "tracker",
+    "metadata": {
+      "solaria_credential": "tracker",
+      "solaria_logical_id": "Vault/tools"
+    }
+  }
+GET /v1/vaults/vlt_02/credentials
+POST /v1/skills
+  field display_name: solaria-test-triage
+  file files[] triage/SKILL.md (text/plain):
+    | ---
+    | name: triage
+    | description: Sort review findings by severity.
+    | ---
+    | 
+    | Sort findings: blocking, then important, then nits.
+POST /v1/agents
+  {
+    "description": "Reviews pull requests.",
+    "mcp_servers": [
+      {
+        "name": "docs",
+        "type": "url",
+        "url": "https://docs.example.com/mcp"
+      },
+      {
+        "name": "tracker",
+        "type": "url",
+        "url": "https://mcp.tracker.example/mcp"
+      }
+    ],
+    "metadata": {
+      "solaria_environment": "python",
+      "solaria_logical_id": "Agent/reviewer",
+      "solaria_resolved_digest": "sha256:858496d46716479aaaca64de6c9a8a40c516f6f9ffd06228ceb1fdabcb5d8e76",
+      "solaria_spec_digest": "sha256:858496d46716479aaaca64de6c9a8a40c516f6f9ffd06228ceb1fdabcb5d8e76",
+      "solaria_target": "ma-cloud"
+    },
+    "model": {
+      "effort": "high",
+      "id": "claude-sonnet-5-5"
+    },
+    "name": "solaria-test-reviewer",
+    "skills": [
+      {
+        "skill_id": "skill_06",
+        "type": "custom",
+        "version": "skillver_07"
+      }
+    ],
+    "system": "You review pull requests for correctness.",
+    "tools": [
+      {
+        "configs": [
+          {
+            "enabled": true,
+            "name": "bash",
+            "permission_policy": {
+              "type": "always_ask"
+            }
+          },
+          {
+            "enabled": true,
+            "name": "grep",
+            "permission_policy": {
+              "type": "always_allow"
+            }
+          },
+          {
+            "enabled": true,
+            "name": "read",
+            "permission_policy": {
+              "type": "always_allow"
+            }
+          },
+          {
+            "enabled": true,
+            "name": "web_fetch",
+            "permission_policy": {
+              "type": "always_allow"
+            }
+          }
+        ],
+        "default_config": {
+          "enabled": false
+        },
+        "type": "agent_toolset_20260401"
+      },
+      {
+        "configs": [
+          {
+            "enabled": true,
+            "name": "search",
+            "permission_policy": {
+              "type": "always_allow"
+            }
+          }
+        ],
+        "default_config": {
+          "enabled": false,
+          "permission_policy": {
+            "type": "always_allow"
+          }
+        },
+        "mcp_server_name": "docs",
+        "type": "mcp_toolset"
+      },
+      {
+        "default_config": {
+          "enabled": true,
+          "permission_policy": {
+            "type": "always_allow"
+          }
+        },
+        "mcp_server_name": "tracker",
+        "type": "mcp_toolset"
+      }
+    ]
+  }
+
+### unchanged
+--- plan
+Target ma-cloud (managed-agents/cloud)
+
+No changes. The target matches the configuration.
+--- refresh requests
+GET /v1/agents/agent_08
+GET /v1/environments/env_01
+GET /v1/vaults/vlt_02
+GET /v1/vaults/vlt_02/credentials
+--- apply requests
+
+### rotate
+--- plan
+Target ma-cloud (managed-agents/cloud)
+
+  ~ Vault/tools (sends every credential's value again)
+      note: sessions of Agent/reviewer attach it when they start
+
+Plan: 0 to create, 1 to update, 0 to replace, 0 to delete or archive.
+--- refresh requests
+GET /v1/agents/agent_08
+GET /v1/environments/env_01
+GET /v1/vaults/vlt_02
+GET /v1/vaults/vlt_02/credentials
+--- apply requests
+DELETE /v1/vaults/vlt_02/credentials/vcrd_05
+POST /v1/vaults/vlt_02/credentials/vcrd_03
+  {
+    "auth": {
+      "token": "***",
+      "type": "static_bearer"
+    }
+  }
+POST /v1/vaults/vlt_02/credentials/vcrd_04
+  {
+    "auth": {
+      "secret_value": "***",
+      "type": "environment_variable"
+    }
+  }
+POST /v1/vaults/vlt_02/credentials
+  {
+    "auth": {
+      "access_token": "***",
+      "expires_at": "2099-01-01T00:00:00Z",
+      "mcp_server_url": "https://mcp.tracker.example/mcp",
+      "refresh": {
+        "client_id": "https://solaria.sh/oauth/client.json",
+        "refresh_token": "***",
+        "resource": "https://mcp.tracker.example/mcp",
+        "scope": "read",
+        "token_endpoint": "https://auth.tracker.example/token",
+        "token_endpoint_auth": {
+          "type": "none"
+        }
+      },
+      "type": "mcp_oauth"
+    },
+    "display_name": "tracker",
+    "metadata": {
+      "solaria_credential": "tracker",
+      "solaria_logical_id": "Vault/tools"
+    }
+  }
+GET /v1/vaults/vlt_02/credentials
+

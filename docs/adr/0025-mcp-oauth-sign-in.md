@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-02
 decision-makers: Renan Tarouco da Fonseca
 ---
@@ -205,3 +205,11 @@ Both placements work this way, since the host, not the self-hosted worker, calls
 - [ADR 0016](0016-vault-scoped-credentials.md): vault credentials, which gain the `oauth` kind.
 - [ADR 0023](0023-provider-native-builtin-tools.md): shared concepts only where every host follows a standard.
 - [ADR 0024](0024-routines.md): routines that run as a target's account.
+- Accepted 2026-12-02, with its implementation. What it settled:
+  - The remote whose `oauth` counts is the one every provider connects to: the first streamable-http remote, else the first SSE one.
+  - The `run` command calls `solaria mcp token <server> -t <target> --url <url>`. With `--url`, `token` reads no configuration, since a run starts in its workspace, not the project. The invocation lists each token as `signIns` (`env`, `server`, `url`), and its variable in `env`.
+  - The claude-agent-sdk launcher reads the token variables from the caller's environment even with a dotenv secret source, and fails before the run starts when one is missing.
+  - On Managed Agents, a sign-in sent again (`--rotate-secrets`) replaces the credential instead of updating it, because the host can't change a credential's client ID, and dynamic registration gives each sign-in a new one. Apply refreshes an access token that's about to expire before sending it, since the host takes only one that's still valid. Plan's check runs after rotation is decided, through a hook vault providers may implement.
+  - Keychain entries longer than 2000 bytes are split on every platform, not only Windows. The refresh lock is a file in the user's cache folder; one older than a minute counts as left over.
+  - `solaria mcp status` asks the host through its validate endpoint, which may refresh the token as it probes.
+  - Not run: a sign-in against a real authorization server, a real `mcp_oauth` credential on Managed Agents, and the keychain on Windows and Linux.

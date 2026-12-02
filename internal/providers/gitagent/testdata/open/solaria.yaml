@@ -13,7 +13,7 @@ apiVersion: solaria.sh/v1alpha1
 kind: McpServer
 metadata: {name: notes}
 spec:
-  remotes: [{type: streamable-http, url: "https://notes.example.com/mcp"}]
+  remotes: [{type: streamable-http, url: "https://notes.example.com/mcp", oauth: {}}]
 ---
 apiVersion: solaria.sh/v1alpha1
 kind: Target

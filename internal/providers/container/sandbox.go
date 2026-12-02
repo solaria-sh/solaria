@@ -167,6 +167,27 @@ func ShellCommand(argv []string) string {
 	return strings.Join(parts, " ")
 }
 
+// SignInTokens lists the MCP OAuth access tokens an agent's runs read, by
+// variable (ADR 0025).
+func SignInTokens(a *resolve.Agent) []state.SignInToken {
+	var out []state.SignInToken
+	for _, s := range a.SignIns() {
+		out = append(out, state.SignInToken{Env: s.Env, Server: s.Server, URL: s.Remote.URL})
+	}
+	return out
+}
+
+// RunLine is the command that starts a run, for a POSIX shell: argv after
+// an assignment of each MCP OAuth access token the run reads, from solaria
+// mcp token (ADR 0025).
+func RunLine(target string, inv *state.Invocation) string {
+	var b strings.Builder
+	for _, s := range inv.SignIns {
+		fmt.Fprintf(&b, `%s="$(solaria mcp token %s -t %s --url %s)" `, s.Env, ShellQuote(s.Server), ShellQuote(target), ShellQuote(s.URL))
+	}
+	return b.String() + ShellCommand(inv.Argv)
+}
+
 // ShellQuote quotes s for a POSIX shell when it needs it.
 func ShellQuote(s string) string {
 	safe := func(c rune) bool {

@@ -54,6 +54,11 @@ type Isolation struct {
 	// Vault credential whose variable is named differently from its secret.
 	// The secret is read as for Secrets, and the run sees only the variable.
 	SecretEnv map[string]string `json:"secretEnv,omitempty"`
+	// Tokens lists the variables that carry MCP OAuth access tokens, which
+	// the caller sets with solaria mcp token (ADR 0025). They're read from
+	// the caller's environment even when Dotenv is set, and a missing one
+	// fails the run before it starts.
+	Tokens []string `json:"tokens,omitempty"`
 	// Dotenv is the absolute path of the target's dotenv file.
 	Dotenv string `json:"dotenv,omitempty"`
 	// Setup lists the Environment's setup steps, which the launcher runs in
@@ -174,6 +179,9 @@ func For(a *resolve.Agent, needs Needs) Isolation {
 		iso.SecretEnv[v] = secret
 	}
 	slices.Sort(iso.Secrets)
+	for _, s := range a.SignIns() {
+		iso.Tokens = append(iso.Tokens, s.Env)
+	}
 	iso.Setup = Steps(a)
 	if s := a.Env.Secrets; s != nil && s.Source == v1alpha1.SecretsDotenv {
 		p := s.Path

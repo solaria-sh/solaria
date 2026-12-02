@@ -78,8 +78,15 @@ func (p *Provider) Capabilities(string) provider.Capabilities {
 	}
 }
 
-// Validate has nothing to add.
-func (p *Provider) Validate(context.Context, *resolve.Agent) []diag.Diagnostic { return nil }
+// Validate fails an agent that uses an MCP OAuth sign-in, which the stub
+// can't take; it accepts everything else.
+func (p *Provider) Validate(_ context.Context, a *resolve.Agent) []diag.Diagnostic {
+	var diags []diag.Diagnostic
+	for _, s := range a.SignIns() {
+		diags = append(diags, diag.Errorf("", diag.Pos{}, "McpServer %q signs in with MCP OAuth, and the stub provider has no way to sign in or take tokens (ADR 0025)", s.Server))
+	}
+	return diags
+}
 
 // Plan uses the default plan.
 func (p *Provider) Plan(_ context.Context, desired *resolve.Agent, prior *state.Entry) (*provider.Plan, error) {

@@ -93,6 +93,7 @@ func newEngine(cmd *cobra.Command, set *config.Set, f *projectFlags) (*engine.En
 		Who:          whoami(),
 		LockFile:     lock,
 		LockFilePath: f.lockFile,
+		SignIns:      signinStore,
 	}, nil
 }
 

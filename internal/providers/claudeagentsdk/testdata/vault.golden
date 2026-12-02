@@ -1,0 +1,141 @@
+=== isolate.mjs (shared)
+=== isolation.json
+{
+  "binaries": [],
+  "pass": [
+    "ALL_PROXY",
+    "ANTHROPIC_API_KEY",
+    "COMSPEC",
+    "HTTPS_PROXY",
+    "HTTP_PROXY",
+    "LANG",
+    "LC_ALL",
+    "LC_CTYPE",
+    "NODE_EXTRA_CA_CERTS",
+    "NO_PROXY",
+    "NUMBER_OF_PROCESSORS",
+    "OS",
+    "PATHEXT",
+    "PROCESSOR_ARCHITECTURE",
+    "PROGRAMFILES",
+    "REQUESTS_CA_BUNDLE",
+    "SSL_CERT_DIR",
+    "SSL_CERT_FILE",
+    "SYSTEMDRIVE",
+    "SYSTEMROOT",
+    "TZ",
+    "WINDIR",
+    "all_proxy",
+    "http_proxy",
+    "https_proxy",
+    "no_proxy"
+  ],
+  "secrets": [
+    "GIT_HOST_TOKEN"
+  ],
+  "secretEnv": {
+    "GH_TOKEN": "GITHUB_PAT"
+  },
+  "tokens": [
+    "SOLARIA_MCP_OAUTH_TRACKER"
+  ],
+  "set": {
+    "CLAUDE_AGENT_SDK_CLIENT_APP": "solaria",
+    "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
+    "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1",
+    "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+    "ENABLE_CLAUDEAI_MCP_SERVERS": "false",
+    "SOLARIA_LOGICAL_ID": "Agent/reviewer",
+    "SOLARIA_RESOLVED_DIGEST": "sha256:6aa3aab9fe3c334db732c2ac9e64db8b14c6615c9fd783fe6c035d092ed8df31",
+    "SOLARIA_SPEC_DIGEST": "sha256:6aa3aab9fe3c334db732c2ac9e64db8b14c6615c9fd783fe6c035d092ed8df31",
+    "SOLARIA_TARGET": "ci"
+  },
+  "scratch": {
+    "APPDATA": "home/AppData/Roaming",
+    "CLAUDE_CONFIG_DIR": "home/.claude",
+    "HOME": "home",
+    "LOCALAPPDATA": "home/AppData/Local",
+    "TEMP": "tmp",
+    "TMP": "tmp",
+    "TMPDIR": "tmp",
+    "USERPROFILE": "home",
+    "XDG_CACHE_HOME": "home/.cache",
+    "XDG_CONFIG_HOME": "home/.config",
+    "XDG_DATA_HOME": "home/.local/share",
+    "XDG_STATE_HOME": "home/.local/state"
+  },
+  "cache": {
+    "PIP_CACHE_DIR": "pip",
+    "UV_CACHE_DIR": "uv",
+    "npm_config_cache": "npm"
+  }
+}
+=== launch.mjs (shared)
+=== options.json
+{
+  "agent": {
+    "logicalId": "Agent/reviewer",
+    "target": "ci",
+    "resolvedDigest": "sha256:6aa3aab9fe3c334db732c2ac9e64db8b14c6615c9fd783fe6c035d092ed8df31"
+  },
+  "sdk": {
+    "runtime": "node",
+    "package": "@anthropic-ai/claude-agent-sdk",
+    "version": "0.3.319"
+  },
+  "cacheDir": "../../../.cache",
+  "systemPromptFile": "system-prompt.md",
+  "options": {
+    "model": "claude-sonnet-5-5",
+    "tools": [
+      "Bash",
+      "Read"
+    ],
+    "allowedTools": [
+      "Bash",
+      "Read",
+      "mcp__git-host__*",
+      "mcp__tracker__*"
+    ],
+    "disallowedTools": [],
+    "permissionMode": "dontAsk",
+    "settingSources": [],
+    "strictMcpConfig": true,
+    "mcpServers": {
+      "git-host": {
+        "type": "http",
+        "url": "https://git.example.com/mcp",
+        "headers": {
+          "Authorization": {
+            "secretRef": "GIT_HOST_TOKEN"
+          }
+        }
+      },
+      "tracker": {
+        "type": "http",
+        "url": "https://mcp.tracker.example/mcp",
+        "headers": {
+          "Authorization": {
+            "secretRef": "SOLARIA_MCP_OAUTH_TRACKER",
+            "prefix": "Bearer "
+          }
+        }
+      }
+    }
+  }
+}
+=== package.json
+{
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "0.3.319"
+  },
+  "description": "Rendered by Solaria. Run solaria apply instead of editing this bundle.",
+  "name": "solaria-agent",
+  "private": true,
+  "type": "module"
+}
+=== system-prompt.md
+You review pull requests.
+=== secrets
+GITHUB_PAT,GIT_HOST_TOKEN
+=== diagnostics

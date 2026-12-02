@@ -351,6 +351,9 @@ func validateAgent(a *resolve.Agent, s settings, where string) diag.List {
 		if len(plain) > 0 {
 			warnf("McpServer %q sends %s, but Managed Agents connects to MCP servers without custom headers; it's left out", name, strings.Join(plain, ", "))
 		}
+		if r.OAuth != nil && len(d.Vaults) == 0 {
+			warnf("McpServer %q signs in with MCP OAuth, but Managed Agents agents hold no credentials: grant the sign-in through a Vault credential with oauth in spec.vaults, so sessions can attach it", name)
+		}
 		if len(secret) > 0 && len(d.Vaults) == 0 {
 			warnf("McpServer %q sends %s from a secret, but Managed Agents agents hold no credentials: grant it through a Vault in spec.vaults, so sessions can attach it", name, strings.Join(secret, ", "))
 		}

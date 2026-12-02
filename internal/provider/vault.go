@@ -58,6 +58,20 @@ type VaultCredential struct {
 	Server *v1alpha1.McpServerSpec
 }
 
+// VaultChecker is a VaultHost that checks a vault's finished step before
+// apply, such as that every sign-in apply must send exists (ADR 0025).
+type VaultChecker interface {
+	CheckVault(ctx context.Context, step *VaultPlan) []diag.Diagnostic
+}
+
+// SignInHost is a VaultHost whose vaults hold MCP OAuth sign-ins and that
+// can ask the host whether each still works (ADR 0025).
+type SignInHost interface {
+	// CheckSignIns returns, by server URL, what the host says of each
+	// sign-in the vault holds: valid, invalid or unknown.
+	CheckSignIns(ctx context.Context, e *state.VaultEntry) (map[string]string, error)
+}
+
 // VaultPlan is what will happen to a host vault.
 type VaultPlan struct {
 	ID     string

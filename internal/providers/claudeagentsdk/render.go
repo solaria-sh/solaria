@@ -203,6 +203,8 @@ type plugin struct {
 
 type secretRef struct {
 	SecretRef string `json:"secretRef"`
+	// Prefix goes before the value, as "Bearer " before an access token.
+	Prefix string `json:"prefix,omitempty"`
 }
 
 func (r *renderer) render() error {
@@ -507,6 +509,13 @@ func (r *renderer) mcpServer(name string, s v1alpha1.McpServerSpec) mcpServer {
 				continue
 			}
 			m := mcpServer{Type: "http", URL: rem.URL, Headers: values(rem.Headers)}
+			if rem.OAuth != nil {
+				// The access token from solaria mcp token (ADR 0025).
+				if m.Headers == nil {
+					m.Headers = map[string]any{}
+				}
+				m.Headers["Authorization"] = secretRef{SecretRef: resolve.SignInEnv(name), Prefix: "Bearer "}
+			}
 			if rem.Type == v1alpha1.RemoteSSE {
 				m.Type = "sse"
 			}

@@ -153,6 +153,12 @@ def isolate(spec, cache_dir):
         env[n] = _lookup(values, n)
     for v, n in renamed.items():
         env[v] = _lookup(values, n)
+    tokens = spec.get("tokens") or []
+    unset = [n for n in tokens if not _lookup(caller, n)]
+    if unset:
+        raise RuntimeError("MCP sign-in tokens not set: " + ", ".join(unset) + "; set each with solaria mcp token, as solaria status shows (ADR 0025)")
+    for n in tokens:
+        env[n] = _lookup(caller, n)
 
     env.update(spec["set"])
 
