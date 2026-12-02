@@ -44,6 +44,10 @@ type State struct {
 	// providers whose host keeps credentials in vaults (ADR 0016). Their
 	// config names credentials and secrets, never values.
 	Vaults map[string]*VaultEntry `json:"vaults,omitempty"`
+	// Routines are the host's schedules by logical ID, such as
+	// Routine/triage, for providers whose host schedules agent runs (ADR
+	// 0024).
+	Routines map[string]*RoutineEntry `json:"routines,omitempty"`
 
 	// legacyHost is the ID the single host object of state written before
 	// ADR 0020 is kept under, until the engine knows which Environment it
@@ -54,6 +58,22 @@ type State struct {
 // VaultEntry is a host vault. It has the same shape as an Environment's
 // host object: both are host objects the target's agents share.
 type VaultEntry = EnvironmentEntry
+
+// RoutineEntry is the host object of a Routine, such as a Managed
+// Agents deployment, with the schedule and digest it was applied at.
+type RoutineEntry struct {
+	// EnvironmentEntry holds the host object, as for an Environment. Its
+	// Digest is the provider's digest of the applied config.
+	EnvironmentEntry
+	// RoutineDigest is the routine's own digest (ADR 0024), the one the
+	// lock file pins.
+	RoutineDigest string `json:"routineDigest"`
+	// Agent is the logical ID of the agent each run starts.
+	Agent string `json:"agent"`
+	// Cron and Timezone are the schedule applied.
+	Cron     string `json:"cron"`
+	Timezone string `json:"timezone"`
+}
 
 // EnvironmentEntry is an Environment's host object, such as a Managed
 // Agents environment.
@@ -128,6 +148,16 @@ func (s *State) AdoptLegacyHost(environment string) {
 func (s *State) VaultIDs() []string {
 	ids := make([]string, 0, len(s.Vaults))
 	for id := range s.Vaults {
+		ids = append(ids, id)
+	}
+	slices.Sort(ids)
+	return ids
+}
+
+// RoutineIDs returns the logical IDs of the state's routines, sorted.
+func (s *State) RoutineIDs() []string {
+	ids := make([]string, 0, len(s.Routines))
+	for id := range s.Routines {
 		ids = append(ids, id)
 	}
 	slices.Sort(ids)

@@ -47,6 +47,14 @@ type fakeAPI struct {
 	envs       map[string]*fakeEnv
 	skills     map[string][]string // skill ID → version IDs
 	vaults     map[string]*fakeVault
+	deploys    map[string]*fakeDeploy
+}
+
+// fakeDeploy keeps a deployment's fields as they were last sent.
+type fakeDeploy struct {
+	fields   map[string]any
+	paused   bool
+	archived bool
 }
 
 type fakeVault struct {
@@ -75,7 +83,7 @@ type fakeEnv struct {
 }
 
 func newFakeAPI(t *testing.T) (*fakeAPI, anthropic.Client) {
-	f := &fakeAPI{agents: map[string]*fakeAgent{}, envs: map[string]*fakeEnv{}, skills: map[string][]string{}, vaults: map[string]*fakeVault{}}
+	f := &fakeAPI{agents: map[string]*fakeAgent{}, envs: map[string]*fakeEnv{}, skills: map[string][]string{}, vaults: map[string]*fakeVault{}, deploys: map[string]*fakeDeploy{}}
 	srv := httptest.NewServer(f)
 	t.Cleanup(srv.Close)
 	f.url = srv.URL
@@ -104,7 +112,7 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	if strings.HasPrefix(r.URL.Path, "/v1/agents") || strings.HasPrefix(r.URL.Path, "/v1/environments") || strings.HasPrefix(r.URL.Path, "/v1/vaults") {
+	if strings.HasPrefix(r.URL.Path, "/v1/agents") || strings.HasPrefix(r.URL.Path, "/v1/environments") || strings.HasPrefix(r.URL.Path, "/v1/vaults") || strings.HasPrefix(r.URL.Path, "/v1/deployments") {
 		if !strings.Contains(r.Header.Get("anthropic-beta"), "managed-agents-2026-04-01") {
 			fail(w, http.StatusBadRequest, "missing the managed-agents beta header")
 			return
@@ -202,6 +210,31 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		delete(f.skills, parts[1])
 		reply(w, map[string]any{"id": parts[1], "type": "skill_deleted"})
+	case "POST deployments":
+		var fields map[string]any
+		_ = json.Unmarshal(body, &fields)
+		id := f.id("depl")
+		f.deploys[id] = &fakeDeploy{fields: fields}
+		reply(w, deployJSON(id, f.deploys[id]))
+	case "GET deployments/*", "POST deployments/*", "POST deployments/*/archive":
+		d := f.deploys[parts[1]]
+		if d == nil {
+			fail(w, http.StatusNotFound, "no such deployment")
+			return
+		}
+		switch {
+		case r.Method == http.MethodPost && len(parts) == 3:
+			if d.archived {
+				fail(w, http.StatusBadRequest, "deployment is already archived")
+				return
+			}
+			d.archived = true
+		case r.Method == http.MethodPost:
+			var fields map[string]any
+			_ = json.Unmarshal(body, &fields)
+			maps.Copy(d.fields, fields)
+		}
+		reply(w, deployJSON(parts[1], d))
 	case "POST vaults":
 		var req struct {
 			DisplayName string `json:"display_name"`
@@ -297,6 +330,29 @@ func vaultJSON(id string, v *fakeVault) map[string]any {
 		"created_at": "2026-11-05T12:00:00Z", "updated_at": "2026-11-05T12:00:00Z", "archived_at": nil,
 	}
 	if v.archived {
+		m["archived_at"] = "2026-11-05T12:59:59Z"
+	}
+	return m
+}
+
+func deployJSON(id string, d *fakeDeploy) map[string]any {
+	m := map[string]any{
+		"id": id, "type": "deployment", "description": "", "metadata": map[string]any{}, "resources": []any{}, "vault_ids": []any{},
+		"status": "active", "paused_reason": nil,
+		"created_at": "2026-11-05T12:00:00Z", "updated_at": "2026-11-05T12:00:00Z", "archived_at": nil,
+	}
+	maps.Copy(m, d.fields)
+	if sch, ok := d.fields["schedule"].(map[string]any); ok {
+		sch = maps.Clone(sch)
+		sch["upcoming_runs_at"] = []any{}
+		sch["last_run_at"] = nil
+		m["schedule"] = sch
+	}
+	if d.paused {
+		m["status"] = "paused"
+		m["paused_reason"] = map[string]any{"type": "manual"}
+	}
+	if d.archived {
 		m["archived_at"] = "2026-11-05T12:59:59Z"
 	}
 	return m
@@ -960,6 +1016,125 @@ func TestVaultLifecycle(t *testing.T) {
 		}
 	}
 	r.check("vault")
+}
+
+// routineProject adds a Routine that ma-cloud runs on weekdays.
+func routineProject(r *rig) {
+	r.t.Helper()
+	y := readFile(r.t, filepath.Join(r.dir, "solaria.yaml"))
+	y = strings.Replace(y, "  environments: [{ref: python}]\n", "  environments: [{ref: python}]\n  routines: [{ref: nightly}]\n", 1)
+	y += `---
+apiVersion: solaria.sh/v1alpha1
+kind: Routine
+metadata: {name: nightly}
+spec:
+  description: Reviews what merged today.
+  agent: {ref: reviewer}
+  schedule: {cron: "0 18 * * 1-5", timezone: America/Sao_Paulo}
+  task: {file: nightly.md}
+  providers:
+    managed-agents:
+      budget: {type: limit, max_list_cost: {amount: "5.00", currency: USD}}
+`
+	r.edit("solaria.yaml", y)
+	r.edit("nightly.md", "Review the pull requests merged today.\n")
+}
+
+func (r *rig) deployment() *fakeDeploy {
+	r.t.Helper()
+	if len(r.api.deploys) != 1 {
+		r.t.Fatalf("want 1 deployment on the host, have %d", len(r.api.deploys))
+	}
+	for _, d := range r.api.deploys {
+		return d
+	}
+	return nil
+}
+
+// TestRoutineLifecycle drives a deployment through its life (ADR 0024)
+// and compares every request with testdata/routine.golden.
+func TestRoutineLifecycle(t *testing.T) {
+	r := newRig(t)
+	routineProject(r)
+	refresh := engine.PlanOptions{Refresh: true}
+	if err := r.step("create", "ma-cloud", refresh); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.step("unchanged", "ma-cloud", refresh); err != nil {
+		t.Fatal(err)
+	}
+
+	// A new schedule updates the deployment and leaves the agent alone.
+	y := readFile(t, filepath.Join(r.dir, "solaria.yaml"))
+	r.edit("solaria.yaml", strings.Replace(y, `cron: "0 18 * * 1-5"`, `cron: "30 17 * * 1-5"`, 1))
+	if err := r.step("change the schedule", "ma-cloud", refresh); err != nil {
+		t.Fatal(err)
+	}
+
+	// A new agent version moves the deployment to it.
+	r.edit("role.md", "Review pull requests, and say why.\n")
+	if err := r.step("change the agent", "ma-cloud", refresh); err != nil {
+		t.Fatal(err)
+	}
+
+	// Someone changes the schedule in the Console; apply puts it back.
+	r.deployment().fields["schedule"] = map[string]any{"expression": "0 * * * *", "timezone": "UTC", "type": "cron"}
+	if err := r.step("changed outside Solaria", "ma-cloud", refresh); err != nil {
+		t.Fatal(err)
+	}
+
+	// A pause isn't in the Routine, so it isn't drift.
+	r.deployment().paused = true
+	if err := r.step("paused on the host", "ma-cloud", refresh); err != nil {
+		t.Fatal(err)
+	}
+	if !r.deployment().paused {
+		t.Error("apply unpaused the deployment")
+	}
+
+	// Someone archives it; apply creates another.
+	r.deployment().archived = true
+	if err := r.step("archived outside Solaria", "ma-cloud", refresh); err != nil {
+		t.Fatal(err)
+	}
+
+	// The target stops listing it; apply archives it.
+	y = readFile(t, filepath.Join(r.dir, "solaria.yaml"))
+	r.edit("solaria.yaml", strings.Replace(y, "  routines: [{ref: nightly}]\n", "", 1))
+	if err := r.step("no longer listed", "ma-cloud", refresh); err != nil {
+		t.Fatal(err)
+	}
+
+	r.edit("solaria.yaml", y)
+	if err := r.step("listed again", "ma-cloud", refresh); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.step("destroy", "ma-cloud", engine.PlanOptions{Refresh: true, Destroy: true}); err != nil {
+		t.Fatal(err)
+	}
+	for id, d := range r.api.deploys {
+		if !d.archived {
+			t.Errorf("deployment %s is still active", id)
+		}
+	}
+	r.check("routine")
+}
+
+// TestValidateRoutine covers the deployment fields Solaria sets itself.
+func TestValidateRoutine(t *testing.T) {
+	r := newRig(t)
+	routineProject(r)
+	y := readFile(t, filepath.Join(r.dir, "solaria.yaml"))
+	r.edit("solaria.yaml", strings.Replace(y, "      budget:", "      schedule: {expression: \"* * * * *\"}\n      budget:", 1))
+	_, err := r.engine().Plan(context.Background(), "ma-cloud", engine.PlanOptions{})
+	var failed *engine.FailedError
+	if !errors.As(err, &failed) {
+		t.Fatalf("plan: err = %v, want a diagnostic", err)
+	}
+	want := "Routine/nightly on managed-agents/cloud: providers.managed-agents.schedule is set from the routine; change spec.schedule instead"
+	if got := failed.Diagnostics.String(); !strings.Contains(got, want) || !strings.Contains(got, "solaria.yaml") {
+		t.Errorf("diagnostics lack %q in solaria.yaml:\n%s", want, got)
+	}
 }
 
 // TestWorkerServerErrors covers what plan refuses for servers without a

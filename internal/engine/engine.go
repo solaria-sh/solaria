@@ -77,6 +77,10 @@ type Plan struct {
 	// whose host keeps credentials in vaults (ADR 0016). No-op steps are
 	// included.
 	Vaults []*provider.VaultPlan
+	// Routines are the steps for the host's schedules, sorted by ID, for
+	// providers whose host schedules agent runs (ADR 0024). No-op steps
+	// are included.
+	Routines []*provider.RoutinePlan
 	// Diagnostics are warnings found while planning.
 	Diagnostics diag.List
 
@@ -85,11 +89,15 @@ type Plan struct {
 }
 
 // Counts returns how many steps create, update, replace and delete,
-// counting the Environments' host objects and vaults with the agents.
+// counting the Environments' host objects, vaults and routines with the
+// agents.
 func (p *Plan) Counts() (create, update, replace, del int) {
-	actions := make([]provider.Action, 0, len(p.Steps)+len(p.Vaults)+len(p.Environments))
+	actions := make([]provider.Action, 0, len(p.Steps)+len(p.Vaults)+len(p.Environments)+len(p.Routines))
 	for _, s := range p.Steps {
 		actions = append(actions, s.Action)
+	}
+	for _, r := range p.Routines {
+		actions = append(actions, r.Action)
 	}
 	for _, v := range p.Vaults {
 		actions = append(actions, v.Action)
@@ -176,6 +184,9 @@ func (e *Engine) Plan(ctx context.Context, env string, opts PlanOptions) (*Plan,
 	case opts.Destroy && len(st.Vaults) > 0:
 		first := st.Vaults[st.VaultIDs()[0]]
 		plan.Provider, plan.Placement = first.Provider, first.Placement
+	case opts.Destroy && len(st.Routines) > 0:
+		first := st.Routines[st.RoutineIDs()[0]]
+		plan.Provider, plan.Placement = first.Provider, first.Placement
 	default:
 		return nil, fmt.Errorf("no Target named %q", env)
 	}
@@ -198,14 +209,19 @@ func (e *Engine) Plan(ctx context.Context, env string, opts PlanOptions) (*Plan,
 	var desired []resolve.Agent
 	var wants []*provider.Environment // the host's view, for providers with environment objects
 	var vaults []*provider.Vault      // host vaults, for providers that keep them
+	var routines []*provider.Routine  // the host's schedules
 	if !opts.Destroy {
 		desired, err = resolve.Target(e.Set, env)
 		if err != nil {
 			return nil, err
 		}
+		listed, err := resolve.Routines(e.Set, env)
+		if err != nil {
+			return nil, err
+		}
 		// A locked target takes only the digests in the lock. This
 		// needs only the configuration, so it runs before any host call.
-		diags := e.LockFile.Check(e.LockFilePath, env, desired)
+		diags := e.LockFile.Check(e.LockFilePath, env, desired, listed)
 		if diags.HasErrors() {
 			return nil, &FailedError{Diagnostics: diags}
 		}
@@ -237,6 +253,11 @@ func (e *Engine) Plan(ctx context.Context, env string, opts PlanOptions) (*Plan,
 				}
 			}
 		}
+		routines, err = e.desiredRoutines(listed, desired, envRes, plan.Placement)
+		if err != nil {
+			return nil, err
+		}
+		diags = append(diags, e.validateRoutines(ctx, prov, envRes, routines)...)
 		for i := range desired {
 			a := &desired[i]
 			file := e.Set.Lookup(v1alpha1.KindAgent, a.Name).File
@@ -311,6 +332,9 @@ func (e *Engine) Plan(ctx context.Context, env string, opts PlanOptions) (*Plan,
 	slices.SortFunc(plan.Steps, func(a, b *provider.Plan) int { return cmp.Compare(a.ID, b.ID) })
 
 	if err := e.planVaults(ctx, plan, prov, vaults, opts); err != nil {
+		return nil, err
+	}
+	if err := e.planRoutines(ctx, plan, prov, routines, opts); err != nil {
 		return nil, err
 	}
 	return plan, nil
@@ -563,9 +587,10 @@ func (e *Engine) planAgent(ctx context.Context, prov provider.Provider, a *resol
 }
 
 // Apply carries out a plan made under the target's lock. It deletes
-// agents first, then creates or updates the Environments' host objects and
-// the vaults, applies the other agent steps by ID, and deletes vaults and
-// then Environments' host objects last. It writes the state once at the end, including
+// routines and then agents first, then creates or updates the Environments'
+// host objects and the vaults, applies the other agent steps by ID, then
+// the other routine steps, and deletes vaults and then Environments' host
+// objects last. It writes the state once at the end, including
 // after a failure, so completed steps are recorded.
 func (e *Engine) Apply(ctx context.Context, plan *Plan) error {
 	if !plan.HasChanges() {
@@ -616,10 +641,25 @@ func (e *Engine) Apply(ctx context.Context, plan *Plan) error {
 			})
 		}
 	}
+	routineSteps := func(deletes bool) {
+		for _, step := range plan.Routines {
+			if (step.Action == provider.Delete) != deletes {
+				continue
+			}
+			order = append(order, func() error {
+				if err := e.applyRoutine(ctx, plan, step); err != nil {
+					return fmt.Errorf("%s %s: %w", step.Action, step.ID, err)
+				}
+				return nil
+			})
+		}
+	}
+	routineSteps(true)
 	agentSteps(deletes)
 	environmentSteps(false)
 	vaultSteps(false)
 	agentSteps(others)
+	routineSteps(false)
 	vaultSteps(true)
 	environmentSteps(true)
 	var applyErr error
@@ -849,3 +889,7 @@ func (p *Plan) EnvironmentEntry(id string) *state.EnvironmentEntry { return p.st
 
 // VaultEntry returns a host vault as it stands in the plan's state, or nil.
 func (p *Plan) VaultEntry(id string) *state.VaultEntry { return p.state.Vaults[id] }
+
+// RoutineEntry returns a routine's host object as it stands in the plan's
+// state, or nil.
+func (p *Plan) RoutineEntry(id string) *state.RoutineEntry { return p.state.Routines[id] }

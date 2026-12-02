@@ -2,7 +2,7 @@
 
 # Environment
 
-A YAML document with `apiVersion: solaria.sh/v1alpha1` and `kind: Environment`. The other resources are [Agent](agent.md), [Target](target.md), [McpServer](mcp-server.md) and [Vault](vault.md), and the [concepts](../concepts.md) explain how they fit together.
+A YAML document with `apiVersion: solaria.sh/v1alpha1` and `kind: Environment`. The other resources are [Agent](agent.md), [Target](target.md), [McpServer](mcp-server.md), [Vault](vault.md) and [Routine](routine.md), and the [concepts](../concepts.md) explain how they fit together.
 
 ## Fields
 

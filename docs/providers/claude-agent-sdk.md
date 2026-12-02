@@ -233,6 +233,7 @@ On `docker`, the host ID is the image repository and the version is the image ID
 
 ## Limits
 
+- Nothing on this host schedules runs, so a target that lists a [routine](../concepts.md#routines) fails plan.
 - Only Anthropic models run.
 - MCP packages other than npm and PyPI can't run.
 - `allowTools` can't hide a server's other tools from the agent, only deny them.

@@ -71,6 +71,7 @@ The host ID is the image repository and the version is the image ID, so an image
 
 ## Limits
 
+- Nothing on this host schedules runs, so a target that lists a [routine](../concepts.md#routines) fails plan.
 - The image runs as root, with `HOME=/root`.
 - gitagent can't run MCP packages other than npm and PyPI.
 - A telemetry header that comes from a secret can't reach gitagent's exporter yet, so it's left out with a warning.

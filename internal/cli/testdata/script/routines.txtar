@@ -1,0 +1,189 @@
+# A Routine runs an agent on a schedule, in the targets that list it (ADR
+# 0024). Planning for Managed Agents needs no API key while there's no
+# state.
+env ANTHROPIC_API_KEY=
+exec solaria validate
+stdout '^valid: '
+! stderr .
+exec solaria plan -t ma
+cmp stdout plan-ma.txt
+
+# A target that doesn't list it runs none.
+exec solaria plan -t local
+! stdout Routine
+
+# A provider without a scheduler fails the plan.
+cp solaria.yaml solaria.yaml.orig
+replace solaria.yaml 'placement: process}' 'placement: process, routines: [{ref: nightly}]}'
+exec solaria validate
+stdout '^solaria.yaml:\d+:\d+: warning: Routine/nightly is listed by targets local, ma, so it runs in each of them$'
+! exec solaria plan -t local
+stderr '^solaria.yaml:\d+:\d+: error: spec.routines\[0\]: claude-agent-sdk has no scheduler, so Routine/nightly can''t run in this target; list it in a target whose provider schedules runs, such as managed-agents \(ADR 0024\)$'
+cp solaria.yaml.orig solaria.yaml
+
+# The lock file pins a routine's digest next to its agent's.
+exec solaria lock -t ma
+stdout '^  \+  Agent/reviewer   sha256:[0-9a-f]{12}$'
+stdout '^  \+  Routine/nightly  sha256:[0-9a-f]{12}$'
+grep '"Routine/nightly": \{\n *"digest": "sha256:[0-9a-f]{64}"' solaria.lock
+
+# A new schedule changes the routine's digest, not the agent's: plan
+# fails in the locked target until lock promotes it.
+replace solaria.yaml '0 18 * * 1-5' '30 17 * * 1-5'
+! exec solaria plan -t ma
+stderr '^solaria.lock: error: Target "ma" is locked to Routine/nightly at digest sha256:[0-9a-f]{64}, but the configuration resolves to sha256:[0-9a-f]{64}; run solaria lock -t ma -r nightly to promote it$'
+stderr '^Error: plan failed with 1 error$'
+exec solaria lock -t ma -r nightly
+stdout '^  ~  Routine/nightly  sha256:[0-9a-f]{12} -> sha256:[0-9a-f]{12}$'
+! stdout Agent
+exec solaria plan -t ma
+stdout '^  \+ Routine/nightly$'
+
+# Status shows the applied schedule and when it next fires.
+mkdir .solaria/state
+cp ma.json .solaria/state/ma.json
+exec solaria status -t ma
+stdout '^  Routine/nightly +managed-agents/cloud +depl_01 +- +sha256:[0-9a-f]{12} +2026-11-01 10:00 +changed +sha256:[0-9a-f]{12}$'
+stdout '^  Routine/nightly runs Agent/reviewer at "0 18 \* \* 1-5" in America/Sao_Paulo; next: \d{4}-\d\d-\d\d 18:00 -03, \d{4}-\d\d-\d\d 18:00 -03, \d{4}-\d\d-\d\d 18:00 -03$'
+exec solaria status -t ma -o json
+stdout '"cron": "0 18 \* \* 1-5"'
+stdout '"nextRuns": \['
+
+# What a routine gets wrong.
+cd ../broken
+! exec solaria validate
+cmp stdout want.txt
+
+-- plan-ma.txt --
+Target ma (managed-agents/cloud)
+
+  + Environment/default
+
+  + Agent/reviewer
+      resolvedDigest: sha256:600c54d035a5
+
+  + Routine/nightly
+      runs: Agent/reviewer, at "0 18 * * 1-5" in America/Sao_Paulo
+      digest: sha256:d4ab0ea8e3db
+      note: each run starts a session in Environment/default
+
+Plan: 3 to create, 0 to update, 0 to replace, 0 to delete or archive.
+-- solaria.yaml --
+apiVersion: solaria.sh/v1alpha1
+kind: Agent
+metadata: {name: reviewer}
+spec:
+  instructions: [role.md]
+  model: {preferred: anthropic:claude-haiku-5-5}
+---
+apiVersion: solaria.sh/v1alpha1
+kind: Routine
+metadata: {name: nightly}
+spec:
+  description: Reviews what merged today.
+  agent: {ref: reviewer}
+  schedule: {cron: "0 18 * * 1-5", timezone: America/Sao_Paulo}
+  task: {file: nightly.md}
+---
+apiVersion: solaria.sh/v1alpha1
+kind: Target
+metadata: {name: ma}
+spec:
+  provider: managed-agents
+  placement: cloud
+  routines: [{ref: nightly}]
+---
+apiVersion: solaria.sh/v1alpha1
+kind: Target
+metadata: {name: local}
+spec: {provider: claude-agent-sdk, placement: process}
+-- role.md --
+Review pull requests.
+-- nightly.md --
+Review the pull requests merged today.
+-- ma.json --
+{
+  "format": "solaria.sh/state/v2",
+  "lineage": "6f1c2d3e-0000-4000-8000-000000000024",
+  "serial": 1,
+  "target": "ma",
+  "agents": {},
+  "routines": {
+    "Routine/nightly": {
+      "id": "Routine/nightly",
+      "provider": "managed-agents",
+      "providerVersion": "0.4.0",
+      "placement": "cloud",
+      "digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+      "binding": {"hostId": "depl_01"},
+      "source": {},
+      "appliedAt": "2026-11-01T10:00:00Z",
+      "routineDigest": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+      "agent": "Agent/reviewer",
+      "cron": "0 18 * * 1-5",
+      "timezone": "America/Sao_Paulo"
+    }
+  }
+}
+-- ../broken/solaria.yaml --
+apiVersion: solaria.sh/v1alpha1
+kind: Agent
+metadata: {name: reviewer, labels: {team: review}}
+spec:
+  instructions: [role.md]
+  model: {preferred: anthropic:claude-haiku-5-5}
+---
+apiVersion: solaria.sh/v1alpha1
+kind: Agent
+metadata: {name: other}
+spec:
+  instructions: [role.md]
+  model: {preferred: anthropic:claude-haiku-5-5}
+---
+apiVersion: solaria.sh/v1alpha1
+kind: Routine
+metadata: {name: ghost}
+spec:
+  agent: {ref: nobody}
+  schedule: {cron: "0 9 * * MON", timezone: Mars/Olympus}
+  task: {text: Go., file: task.md}
+---
+apiVersion: solaria.sh/v1alpha1
+kind: Routine
+metadata: {name: silent}
+spec:
+  agent: {ref: other}
+  schedule: {cron: "@daily", timezone: Local}
+  task: {}
+---
+apiVersion: solaria.sh/v1alpha1
+kind: Routine
+metadata: {name: unlisted}
+spec:
+  agent: {ref: reviewer}
+  schedule: {cron: "*/15 * * * *", timezone: UTC}
+  task: {file: missing.md}
+---
+apiVersion: solaria.sh/v1alpha1
+kind: Target
+metadata: {name: ma}
+spec:
+  provider: managed-agents
+  placement: cloud
+  agents: {selector: {matchLabels: {team: review}}}
+  routines: [{ref: silent}, {ref: ghost}, {ref: silent}, {ref: nope}]
+-- ../broken/role.md --
+Review.
+-- ../broken/want.txt --
+solaria.yaml:19:16: error: spec.agent.ref: no Agent named "nobody"
+solaria.yaml:20:20: error: spec.schedule.cron: day of week "MON": "MON" isn't a number; only numbers, *, lists, ranges and steps are accepted
+solaria.yaml:20:45: error: spec.schedule.timezone: "Mars/Olympus" isn't an IANA timezone; use a name such as America/Sao_Paulo or UTC
+solaria.yaml:21:9: error: spec.task: set text or file, not both
+solaria.yaml:28:20: error: spec.schedule.cron: shortcuts such as @daily aren't accepted; write the 5 fields
+solaria.yaml:28:40: error: spec.schedule.timezone: "Local" isn't an IANA timezone; use a name such as America/Sao_Paulo or UTC
+solaria.yaml:29:9: error: spec.task: set text, the message that starts each run, or file, a Markdown file holding it
+solaria.yaml:33:18: warning: Routine/unlisted is listed by no target, so it never runs; list it in the spec.routines of the target that should run it
+solaria.yaml:37:16: error: spec.task.file: file "missing.md" not found
+solaria.yaml:46:20: error: spec.routines[0]: Routine "silent" runs Agent "other", which this target doesn't receive; select the agent in spec.agents, or list the routine in a target that has it
+solaria.yaml:46:49: error: spec.routines[2]: Routine "silent" is also spec.routines[0]
+solaria.yaml:46:64: error: spec.routines[3]: no Routine named "nope"

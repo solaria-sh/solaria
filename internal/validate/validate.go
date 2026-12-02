@@ -44,6 +44,10 @@ func Validate(set *config.Set) diag.List {
 	for _, r := range set.Kind(v1alpha1.KindVault) {
 		diags = append(diags, vault(set, r)...)
 	}
+	for _, r := range set.Kind(v1alpha1.KindRoutine) {
+		diags = append(diags, routine(set, r)...)
+	}
+	diags = append(diags, routineTargets(set)...)
 	return diags
 }
 
@@ -416,6 +420,7 @@ func target(set *config.Set, r *config.Resource) diag.List {
 	}
 
 	diags = append(diags, environments(set, r, selected)...)
+	diags = append(diags, targetRoutines(set, r, selected)...)
 	return diags
 }
 

@@ -18,20 +18,23 @@ func newLockCommand() *cobra.Command {
 	var (
 		env      string
 		agents   []string
+		routines []string
 		remove   bool
 		lockPath string
 	)
 	cmd := &cobra.Command{
-		Use:   "lock -t <target> [-a <agent>]... [path...]",
-		Short: "Pin a target's agents to their current digests",
-		Long: `Lock records the digests each agent of a target resolves to in the lock
-file (solaria.lock by default), which you commit. Once a target is in
-the lock, plan and apply refuse to deploy anything else to it: promoting a
-change means running lock, committing, and having the diff reviewed.
+		Use:   "lock -t <target> [-a <agent>]... [-r <routine>]... [path...]",
+		Short: "Pin a target's agents and routines to their current digests",
+		Long: `Lock records the digests each agent and routine of a target resolves to
+in the lock file (solaria.lock by default), which you commit. Once a target
+is in the lock, plan and apply refuse to deploy anything else to it:
+promoting a change means running lock, committing, and having the diff
+reviewed.
 
-Without -a, lock pins every agent the target selects and drops pins for
-agents it no longer selects. With -a, it updates only those agents. A pin
-whose digests haven't changed is left as it is.
+Without -a or -r, lock pins every agent the target selects and every
+routine it lists, and drops the other pins. With -a or -r, it updates only
+those agents and routines. A pin whose digests haven't changed is left as
+it is.
 
 Lock reads only the configuration: no state, no host. --remove takes the
 target out of the lock, so it's no longer checked.`,
@@ -45,8 +48,8 @@ target out of the lock, so it's no longer checked.`,
 			}
 			out := cmd.OutOrStdout()
 			if remove {
-				if len(agents) > 0 {
-					return fmt.Errorf("--remove unpins the whole target; it doesn't take -a")
+				if len(agents) > 0 || len(routines) > 0 {
+					return fmt.Errorf("--remove unpins the whole target; it doesn't take -a or -r")
 				}
 				if !f.Locked(env) {
 					_, err := fmt.Fprintf(out, "Target %q isn't in %s; nothing to do.\n", env, lockPath)
@@ -68,6 +71,10 @@ target out of the lock, so it's no longer checked.`,
 			if err != nil {
 				return err
 			}
+			listed, err := resolve.Routines(set, env)
+			if err != nil {
+				return err
+			}
 			wasLocked := f.Locked(env)
 			oldFormat := f.DefinitionFormat
 			source := gitinfo.Source(".", lockPath)
@@ -75,7 +82,7 @@ target out of the lock, so it's no longer checked.`,
 			if source.Dirty {
 				commit = ""
 			}
-			changes, err := f.Lock(env, resolved, agents, commit)
+			changes, err := f.Lock(env, resolved, listed, lockfile.Selection{Agents: agents, Routines: routines}, commit)
 			if err != nil {
 				return err
 			}
@@ -107,6 +114,7 @@ target out of the lock, so it's no longer checked.`,
 	cmd.Flags().StringVarP(&env, "target", "t", "", "target to lock")
 	_ = cmd.MarkFlagRequired("target")
 	cmd.Flags().StringArrayVarP(&agents, "agent", "a", nil, "lock only this agent (repeatable)")
+	cmd.Flags().StringArrayVarP(&routines, "routine", "r", nil, "lock only this routine (repeatable)")
 	cmd.Flags().BoolVar(&remove, "remove", false, "take the target out of the lock file")
 	registerLockFile(cmd, &lockPath)
 	return cmd
@@ -119,7 +127,7 @@ func registerLockFile(cmd *cobra.Command, path *string) {
 
 func pinned(changes []lockfile.Change) bool {
 	for _, c := range changes {
-		if c.New != nil {
+		if c.New != "" {
 			return true
 		}
 	}
@@ -138,12 +146,12 @@ func writeLockChanges(w io.Writer, path, env string, changes []lockfile.Change) 
 	tw := tabwriter.NewWriter(&b, 0, 0, 2, ' ', 0)
 	for _, c := range changes {
 		switch {
-		case c.Old == nil:
-			_, _ = fmt.Fprintf(tw, "  +\t%s\t%s\n", c.ID, provider.ShortDigest(c.New.ResolvedDigest))
-		case c.New == nil:
-			_, _ = fmt.Fprintf(tw, "  -\t%s\t%s\n", c.ID, provider.ShortDigest(c.Old.ResolvedDigest))
+		case c.Old == "":
+			_, _ = fmt.Fprintf(tw, "  +\t%s\t%s\n", c.ID, provider.ShortDigest(c.New))
+		case c.New == "":
+			_, _ = fmt.Fprintf(tw, "  -\t%s\t%s\n", c.ID, provider.ShortDigest(c.Old))
 		default:
-			_, _ = fmt.Fprintf(tw, "  ~\t%s\t%s -> %s\n", c.ID, provider.ShortDigest(c.Old.ResolvedDigest), provider.ShortDigest(c.New.ResolvedDigest))
+			_, _ = fmt.Fprintf(tw, "  ~\t%s\t%s -> %s\n", c.ID, provider.ShortDigest(c.Old), provider.ShortDigest(c.New))
 		}
 	}
 	if err := tw.Flush(); err != nil {

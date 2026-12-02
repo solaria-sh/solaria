@@ -69,6 +69,21 @@
       "type": "object",
       "description": "Changes an agent in one target."
     },
+    "AgentRef": {
+      "properties": {
+        "ref": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Name of an Agent resource."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "ref"
+      ],
+      "description": "References an Agent resource."
+    },
     "AgentSelection": {
       "properties": {
         "selector": {
@@ -948,6 +963,86 @@
       "type": "object",
       "description": "Caps sandbox resources."
     },
+    "Routine": {
+      "properties": {
+        "apiVersion": {
+          "const": "solaria.sh/v1alpha1",
+          "description": "API version of this resource."
+        },
+        "kind": {
+          "const": "Routine",
+          "description": "Kind of this resource."
+        },
+        "metadata": {
+          "$ref": "#/$defs/ObjectMeta",
+          "description": "Identifies the routine."
+        },
+        "spec": {
+          "$ref": "#/$defs/RoutineSpec",
+          "description": "What runs, and when."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "apiVersion",
+        "kind",
+        "metadata",
+        "spec"
+      ],
+      "title": "Solaria Routine",
+      "description": "Runs an agent on a schedule, in the targets that list it (ADR 0024). Each run starts the agent with the routine's task. The host keeps the schedule: a target whose provider can't schedule runs fails plan."
+    },
+    "RoutineRef": {
+      "properties": {
+        "ref": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Name of a Routine resource."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "ref"
+      ],
+      "description": "References a Routine resource."
+    },
+    "RoutineSpec": {
+      "properties": {
+        "description": {
+          "type": "string",
+          "description": "Description of the routine."
+        },
+        "agent": {
+          "$ref": "#/$defs/AgentRef",
+          "description": "The agent each run starts."
+        },
+        "schedule": {
+          "$ref": "#/$defs/Schedule",
+          "description": "When the routine runs."
+        },
+        "task": {
+          "$ref": "#/$defs/Task",
+          "description": "The message that starts each run."
+        },
+        "providers": {
+          "additionalProperties": {
+            "type": "object"
+          },
+          "type": "object",
+          "description": "Fields passed unchanged to one provider, keyed by provider name, such as a host's policy for missed runs. Each provider documents its own. Using them makes the routine less portable, and validate reports it."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "agent",
+        "schedule",
+        "task"
+      ],
+      "description": "What a routine runs, and when."
+    },
     "SandboxSpec": {
       "properties": {
         "packages": {
@@ -985,6 +1080,27 @@
       "additionalProperties": false,
       "type": "object",
       "description": "Describes a sandbox in a form every placement understands."
+    },
+    "Schedule": {
+      "properties": {
+        "cron": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A 5-field POSIX cron expression: minute, hour, day of month, month and day of week, each a number, *, a list (1,15), a range (9-17) or a step (*/15). Day of week is 0 to 7, where 0 and 7 are Sunday. Seconds, years, L, W, #, ? and shortcuts such as @daily aren't accepted, since a host may not take them."
+        },
+        "timezone": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The IANA timezone the expression is read in, such as America/Sao_Paulo or UTC, so the schedule means the same on every machine."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "cron",
+        "timezone"
+      ],
+      "description": "When a routine runs: a cron expression in a timezone."
     },
     "SecretsSpec": {
       "properties": {
@@ -1185,6 +1301,13 @@
           "$ref": "#/$defs/StateSpec",
           "description": "Where Solaria keeps this target's state: what it deployed, and the lock that stops two applies at once. When omitted, state is a local file under .solaria/state, which suits personal targets; a shared target needs state everyone who applies it can reach."
         },
+        "routines": {
+          "items": {
+            "$ref": "#/$defs/RoutineRef"
+          },
+          "type": "array",
+          "description": "The Routines this target runs, by reference (ADR 0024). A target runs only the routines it lists, and none when this is omitted, so a team's schedule runs from the one target that lists it. Each routine's agent must be one this target receives, and the target's provider must be able to schedule runs."
+        },
         "overrides": {
           "additionalProperties": {
             "$ref": "#/$defs/AgentOverride"
@@ -1210,6 +1333,23 @@
         "placement"
       ],
       "description": "Describes where and how agents run."
+    },
+    "Task": {
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The message itself."
+        },
+        "file": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A Markdown file holding the message, relative to this file."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "description": "The message that starts each run of a routine: text, or a Markdown file. Set exactly one."
     },
     "TelemetrySpec": {
       "properties": {
@@ -1469,6 +1609,21 @@
       "then": {
         "$ref": "#/$defs/Vault"
       }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "Routine"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "then": {
+        "$ref": "#/$defs/Routine"
+      }
     }
   ],
   "properties": {
@@ -1482,7 +1637,8 @@
         "Target",
         "Environment",
         "McpServer",
-        "Vault"
+        "Vault",
+        "Routine"
       ],
       "description": "Kind of this resource."
     }

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -42,10 +43,19 @@ type File struct {
 	Targets          map[string]*Target `json:"targets"`
 }
 
-// Target holds the pinned agents of one target.
+// Target holds the pinned agents and routines of one target.
 type Target struct {
 	// Agents is keyed by logical ID (Agent/<name>).
 	Agents map[string]Entry `json:"agents"`
+	// Routines is keyed by logical ID (Routine/<name>), ADR 0024.
+	Routines map[string]RoutineEntry `json:"routines,omitempty"`
+}
+
+// RoutineEntry pins one routine.
+type RoutineEntry struct {
+	Digest string `json:"digest"`
+	// Commit is as in Entry.
+	Commit string `json:"commit,omitempty"`
 }
 
 // Entry pins one agent.
@@ -128,6 +138,18 @@ func (f *File) check() error {
 				return fmt.Errorf("targets.%s.agents.%s: commit %q is not a full commit hash", env, id, a.Commit)
 			}
 		}
+		for id, r := range e.Routines {
+			name, ok := strings.CutPrefix(id, v1alpha1.KindRoutine+"/")
+			if !ok || name == "" {
+				return fmt.Errorf("targets.%s.routines: %q is not a logical ID like Routine/<name>", env, id)
+			}
+			if !digestRE.MatchString(r.Digest) {
+				return fmt.Errorf("targets.%s.routines.%s: digest must be sha256:<64 hex digits>", env, id)
+			}
+			if r.Commit != "" && !commitRE.MatchString(r.Commit) {
+				return fmt.Errorf("targets.%s.routines.%s: commit %q is not a full commit hash", env, id, r.Commit)
+			}
+		}
 	}
 	return nil
 }
@@ -195,9 +217,9 @@ func (f *File) Validate(path string, set *config.Set) diag.List {
 	return diags
 }
 
-// Check compares the agents a target resolves to with its pins. It
-// returns nothing for a target that isn't locked.
-func (f *File) Check(path, env string, agents []resolve.Agent) diag.List {
+// Check compares the agents and routines a target resolves to with its
+// pins. It returns nothing for a target that isn't locked.
+func (f *File) Check(path, env string, agents []resolve.Agent, routines []resolve.Routine) diag.List {
 	if !f.Locked(env) {
 		return nil
 	}
@@ -233,6 +255,37 @@ func (f *File) Check(path, env string, agents []resolve.Agent) diag.List {
 			"Target %q is locked with %s, which it no longer selects; run %s to promote its removal",
 			env, id, Command(path, env, "-a", name)))
 	}
+	return append(diags, f.checkRoutines(path, env, routines)...)
+}
+
+func (f *File) checkRoutines(path, env string, routines []resolve.Routine) diag.List {
+	pins := f.Targets[env].Routines
+	var diags diag.List
+	listed := map[string]bool{}
+	for i := range routines {
+		r := &routines[i]
+		listed[r.ID()] = true
+		pin, ok := pins[r.ID()]
+		switch {
+		case !ok:
+			diags = append(diags, diag.Errorf(path, diag.Pos{},
+				"Target %q lists %s, which the lock doesn't list yet (digest %s); run %s to promote it",
+				env, r.ID(), r.Digest, Command(path, env, "-r", r.Name)))
+		case pin.Digest != r.Digest:
+			diags = append(diags, diag.Errorf(path, diag.Pos{},
+				"Target %q is locked to %s at digest %s, but the configuration resolves to %s; run %s to promote it",
+				env, r.ID(), pin.Digest, r.Digest, Command(path, env, "-r", r.Name)))
+		}
+	}
+	for _, id := range sortedKeys(pins) {
+		if listed[id] {
+			continue
+		}
+		name := strings.TrimPrefix(id, v1alpha1.KindRoutine+"/")
+		diags = append(diags, diag.Errorf(path, diag.Pos{},
+			"Target %q is locked with %s, which it no longer lists; run %s to promote its removal",
+			env, id, Command(path, env, "-r", name)))
+	}
 	return diags
 }
 
@@ -256,74 +309,117 @@ func sortedKeys[V any](m map[string]V) []string {
 	return keys
 }
 
-// Change is one pin that Lock added, moved or removed. Old is nil for an
-// added pin, New for a removed one.
+// Change is one pin that Lock added, moved or removed. Old is "" for an
+// added pin, New for a removed one. Both are the digest the pin shows: an
+// agent's resolvedDigest, or a routine's digest.
 type Change struct {
 	ID       string
-	Old, New *Entry
+	Old, New string
 }
 
-// Lock pins env's agents to their current digests. With no names, it pins
-// every agent the target selects and drops the others. With names, it
-// updates only those: a selected agent is pinned, and an agent the
-// target no longer selects is unpinned. A pin whose digests haven't
-// changed is kept as it is, commit included, so moving HEAD alone changes
-// nothing. It returns the changes, sorted by logical ID.
-func (f *File) Lock(env string, agents []resolve.Agent, names []string, commit string) ([]Change, error) {
-	byName := map[string]*resolve.Agent{}
-	for i := range agents {
-		byName[agents[i].Name] = &agents[i]
-	}
+// Selection names what Lock updates. When both lists are empty, it updates
+// the whole target.
+type Selection struct {
+	Agents, Routines []string
+}
+
+// Lock pins env's agents and routines to their current digests. With an
+// empty selection, it pins every agent the target selects and every
+// routine it lists, and drops the others. Otherwise it updates only those
+// named: one the target still has is pinned, and one it no longer has is
+// unpinned. A pin whose digests haven't changed is kept as it is, commit
+// included, so moving HEAD alone changes nothing. It returns the changes,
+// sorted by logical ID.
+func (f *File) Lock(env string, agents []resolve.Agent, routines []resolve.Routine, sel Selection, commit string) ([]Change, error) {
 	e := f.Targets[env]
 	if e == nil {
-		e = &Target{Agents: map[string]Entry{}}
+		e = &Target{}
 	}
 	if e.Agents == nil {
 		e.Agents = map[string]Entry{}
 	}
+	all := len(sel.Agents) == 0 && len(sel.Routines) == 0
 
-	targets := names
-	if len(targets) == 0 {
-		for i := range agents {
-			targets = append(targets, agents[i].Name)
-		}
-		for id := range e.Agents {
-			if name := strings.TrimPrefix(id, v1alpha1.KindAgent+"/"); byName[name] == nil {
-				targets = append(targets, name)
+	agentPins := map[string]Entry{}
+	for i := range agents {
+		a := &agents[i]
+		agentPins[a.Name] = Entry{SpecDigest: a.SpecDigest, ResolvedDigest: a.ResolvedDigest, Commit: commit}
+	}
+	changes, err := lockKind(env, v1alpha1.KindAgent, e.Agents, agentPins, sel.Agents, all,
+		func(a, b Entry) bool { return a.SpecDigest == b.SpecDigest && a.ResolvedDigest == b.ResolvedDigest },
+		func(p Entry) string { return p.ResolvedDigest })
+	if err != nil {
+		return nil, err
+	}
+
+	if e.Routines == nil {
+		e.Routines = map[string]RoutineEntry{}
+	}
+	routinePins := map[string]RoutineEntry{}
+	for i := range routines {
+		routinePins[routines[i].Name] = RoutineEntry{Digest: routines[i].Digest, Commit: commit}
+	}
+	rc, err := lockKind(env, v1alpha1.KindRoutine, e.Routines, routinePins, sel.Routines, all,
+		func(a, b RoutineEntry) bool { return a.Digest == b.Digest },
+		func(p RoutineEntry) string { return p.Digest })
+	if err != nil {
+		return nil, err
+	}
+	changes = append(changes, rc...)
+	if len(e.Routines) == 0 {
+		e.Routines = nil
+	}
+
+	f.Targets[env] = e
+	f.DefinitionFormat = resolve.Format
+	slices.SortFunc(changes, func(a, b Change) int { return strings.Compare(a.ID, b.ID) })
+	return changes, nil
+}
+
+// lockKind updates the pins of one kind. current holds the pins the
+// configuration resolves to, by name; names are those to update, or every
+// one when all is set.
+func lockKind[P any](env, kind string, pins map[string]P, current map[string]P, names []string, all bool, same func(a, b P) bool, shown func(P) string) ([]Change, error) {
+	if all {
+		names = slices.Collect(maps.Keys(current))
+		for id := range pins {
+			name := strings.TrimPrefix(id, kind+"/")
+			if _, ok := current[name]; !ok {
+				names = append(names, name)
 			}
 		}
 	}
-	for _, n := range targets {
-		if byName[n] == nil {
-			if _, ok := e.Agents[v1alpha1.KindAgent+"/"+n]; !ok {
-				return nil, fmt.Errorf("Target %q doesn't select an Agent named %q, and the lock doesn't list one", env, n)
-			}
+	has := "select an Agent"
+	if kind == v1alpha1.KindRoutine {
+		has = "list a Routine"
+	}
+	for _, n := range names {
+		if _, ok := current[n]; ok {
+			continue
+		}
+		if _, ok := pins[kind+"/"+n]; !ok {
+			return nil, fmt.Errorf("Target %q doesn't %s named %q, and the lock doesn't list one", env, has, n)
 		}
 	}
-
 	var changes []Change
-	for _, n := range targets {
-		id := v1alpha1.KindAgent + "/" + n
-		old, had := e.Agents[id]
-		a := byName[n]
+	for _, n := range names {
+		id := kind + "/" + n
+		old, had := pins[id]
+		pin, ok := current[n]
 		switch {
-		case a == nil:
-			delete(e.Agents, id)
-			changes = append(changes, Change{ID: id, Old: &old})
-		case had && old.SpecDigest == a.SpecDigest && old.ResolvedDigest == a.ResolvedDigest:
+		case !ok:
+			delete(pins, id)
+			changes = append(changes, Change{ID: id, Old: shown(old)})
+		case had && same(old, pin):
 		default:
-			pin := Entry{SpecDigest: a.SpecDigest, ResolvedDigest: a.ResolvedDigest, Commit: commit}
-			e.Agents[id] = pin
-			c := Change{ID: id, New: &pin}
+			pins[id] = pin
+			c := Change{ID: id, New: shown(pin)}
 			if had {
-				c.Old = &old
+				c.Old = shown(old)
 			}
 			changes = append(changes, c)
 		}
 	}
-	f.Targets[env] = e
-	f.DefinitionFormat = resolve.Format
-	slices.SortFunc(changes, func(a, b Change) int { return strings.Compare(a.ID, b.ID) })
 	return changes, nil
 }
 

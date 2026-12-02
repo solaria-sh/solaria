@@ -21,6 +21,7 @@ var referencePages = []struct{ kind, file string }{
 	{v1alpha1.KindEnvironment, "environment.md"},
 	{v1alpha1.KindMcpServer, "mcp-server.md"},
 	{v1alpha1.KindVault, "vault.md"},
+	{v1alpha1.KindRoutine, "routine.md"},
 }
 
 // Reference renders the resource reference: a page per kind, keyed by file

@@ -31,7 +31,8 @@ spec:
 2. **Vaults.** One host vault for each [Vault](../concepts.md#credentials-and-vaults) the target's agents reference, shown as `Vault/<name>`. See [Vaults](#vaults).
 3. **Skills.** Each skill is uploaded as a custom skill. A changed skill gets a new version, and the agent pins the exact version.
 4. **The agent.** Created, or updated with the version Solaria last saw, so a change made on the host in the meantime is refused rather than overwritten. Every update creates a new agent version; sessions pinned to an earlier version keep it.
-5. **Cleanup.** Skills the agent no longer lists are deleted, and vaults no agent references any more.
+5. **Routines.** One deployment for each [routine](../concepts.md#routines) the target lists, shown as `Routine/<name>`. See [Routines](#routines).
+6. **Cleanup.** Skills the agent no longer lists are deleted, and vaults no agent references any more.
 
 Agents are named after their Solaria resources, behind the optional `namePrefix`: `alice-reviewer`. The target's default Environment is named after the target, `alice-ma-cloud`, and every other after the target and the Environment, `alice-ma-cloud-data`, since several targets can share an Environment. The agents' metadata holds `solaria_logical_id`, `solaria_target`, `solaria_environment`, `solaria_spec_digest` and `solaria_resolved_digest`; the environments' holds `solaria_target` and `solaria_environment`.
 
@@ -70,6 +71,21 @@ Apply keeps one host vault per [Vault](../concepts.md#credentials-and-vaults) an
 Sessions attach the vaults when they start; Solaria doesn't start sessions. `solaria status -t <target> -a <agent>` lists the vault IDs, and `status -o json` has them as each agent's `vaults`.
 
 State and plans hold credential names, secret names and targets, never values, so Solaria can't tell when a value changes. Apply sends a value when its credential is created, or when its secret or target changes. After changing a value in the secret source, run `solaria apply --rotate-secrets` to send every value again; `plan --rotate-secrets` shows what that does. Every value is read before the first host call, so a missing secret changes nothing.
+
+## Routines
+
+Apply keeps one deployment per [Routine](../concepts.md#routines) and target, named `<namePrefix><target>/<routine>` ([ADR 0024](../adr/0024-routines.md)). The host fires it on the routine's schedule, and each run is a session that starts with the routine's task.
+
+| Routine | Deployment |
+|---|---|
+| `agent` | `agent`, the ID and the exact version apply bound. When the agent gets a new version, apply moves the deployment to it. |
+| the agent's Environment and vaults in this target | `environment_id` and `vault_ids` |
+| `schedule` | `schedule`, a cron expression in its timezone |
+| `task` | `initial_events`: one user message with the text, or the file's contents |
+| `description` | `description` |
+| `providers.managed-agents` | sent as they are, for fields Solaria has no word for, such as `budget`, which caps each session's cost. Fields Solaria sets itself fail plan. |
+
+The metadata holds `solaria_logical_id` and `solaria_target`. A deployment can be paused in the Console, and apply leaves it paused: a pause isn't in the Routine, so it isn't drift. Runs on demand are the Console's or the API's to start.
 
 ## Sandbox on `cloud`
 
@@ -135,9 +151,9 @@ Managed Agents runs the agent loop itself, and its runtime can't be pinned to a 
 
 ## Drift, rollback and destroy
 
-- **Drift:** the host increases an agent's version on every change, and an environment's `updated_at`. Refresh compares them with the state, so any change made in the Console shows in the plan, and apply puts the definition's version back. For a vault, refresh compares its credentials' IDs and update times: a credential added, removed or changed in the Console makes the vault update, and a deleted vault is created again.
+- **Drift:** the host increases an agent's version on every change, and an environment's `updated_at`. Refresh compares them with the state, so any change made in the Console shows in the plan, and apply puts the definition's version back. For a vault, refresh compares its credentials' IDs and update times: a credential added, removed or changed in the Console makes the vault update, and a deleted vault is created again. For a deployment, refresh compares its agent version, environment, vaults, task and schedule: one changed in the Console is put back, and one archived there is created again.
 - **Rollback:** Managed Agents can't point an agent back at an old version. Applying old content creates a new version with the old `resolvedDigest`, and the state's history shows both. Sessions can pin an earlier version directly.
-- **Destroy** archives each agent, deletes its skills and vaults, stops and removes a self-hosted worker and its images, and deletes the environments. An environment that sessions still refer to is archived instead.
+- **Destroy** archives each deployment and agent, deletes its skills and vaults, stops and removes a self-hosted worker and its images, and deletes the environments. An environment that sessions still refer to is archived instead.
 
 ## Testing
 

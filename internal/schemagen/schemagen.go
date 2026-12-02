@@ -42,6 +42,7 @@ var kinds = []kindSchema{
 	{v1alpha1.KindEnvironment, &v1alpha1.Environment{}},
 	{v1alpha1.KindMcpServer, &v1alpha1.McpServer{}},
 	{v1alpha1.KindVault, &v1alpha1.Vault{}},
+	{v1alpha1.KindRoutine, &v1alpha1.Routine{}},
 }
 
 // hostPattern matches a host name, such as dev.azure.com.
