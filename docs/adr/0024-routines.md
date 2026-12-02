@@ -75,7 +75,7 @@ spec:
 - **Refresh and drift.** Refresh reads each routine back. A schedule, task or agent changed on the host shows as drift, and apply puts it back. A pause isn't in the spec, so a routine paused on the host isn't drift, and apply leaves it paused.
 - **Status.** `solaria status` lists routines next to agents: host ID, schedule, agent, digest, and the next runs, which it works out from the expression. `status -o json` has the same.
 - **Managed Agents.** A Routine becomes a deployment. Its agent is the agent's host ID and the version apply bound. Its environment is the one the target gives the agent. Its vaults are the agent's. Its initial events are one user message with the task. Removing a routine from the target archives the deployment, and the host keeps its run history.
-- **OpenBot.** When an `openbot` provider exists, a Routine becomes an OpenBot routine. That's for its own ADR.
+- **OpenBot.** When an `openbot` provider exists, a Routine becomes an OpenBot routine. That's for its own ADR. [ADR 0026](0026-openbot-provider-import-file.md) does this with a custom schedule. Its options use OpenBot's own names, `limitPolicy`, `missedPolicy` and `runIn`, so `missedRuns` in the example above is `missedPolicy`.
 - **ADR 0008 and ADR 0010.** Schedules that a host runs move from annotations to Routines. Annotations stay for triggers Solaria doesn't manage, such as "every pull request, after CI". Event triggers (webhooks, pull requests) and evals stay out of scope.
 
 ### Consequences

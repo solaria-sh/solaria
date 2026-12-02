@@ -1,0 +1,17 @@
+=== handoff Finish in OpenBot, .solaria/openbot/mine/2/STEPS.md
+=== STEPS.md
+# Finish in OpenBot
+
+Solaria wrote these steps when it applied target mine (state serial 2). Do them in order. Paths start at the project folder.
+
+1. triager: in its settings, Provider settings, choose the model claude-opus-5-5 from anthropic.
+2. triager: change its title to: Queue lead
+3. triager: in its Skills, remove the skill triage.
+4. triager: in its Routines, add the routine weekly with a custom schedule "0 9 * * 1" in UTC; for its instruction, paste the contents of .solaria/openbot/mine/2/routines/weekly.md.
+5. triager: in its Routines, edit the routine triage: change the schedule to a custom schedule "0 10 * * 1-5" in UTC.
+6. triager: in the routine triage, Solaria no longer sets "If the account is at its limit"; set it as you like.
+7. MCP server github: if it isn't in OpenBot yet, add it in Settings, Connectors and MCP servers, Connect to a custom MCP: name github; transport HTTP; address https://api.githubcopilot.com/mcp/. Then let triager use it.
+8. MCP server linear: in Settings, Connectors and MCP servers, edit it to: name linear; transport HTTP; address https://mcp.linear.app/v2; header Authorization: Bearer, a space, then the secret LINEAR_TOKEN. Sign in to it when OpenBot asks.
+9. Delete the agent writer in OpenBot. Its routines go with it.
+=== routines/weekly.md
+Triage the queue.

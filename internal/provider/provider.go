@@ -54,6 +54,9 @@ type Options struct {
 	// SignIns keeps targets' MCP OAuth sign-ins, for providers that hand
 	// them to their host (ADR 0025). Nil means none are kept.
 	SignIns signin.Store
+	// NextSerial is the state serial an apply in this run writes, for
+	// providers that name what they write after it.
+	NextSerial int
 }
 
 // Factory creates a provider.

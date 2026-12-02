@@ -3,7 +3,7 @@
 stderr '^Error: no Target named "nowhere"$'
 
 ! exec solaria plan -t unknown-provider
-stderr '^Error: unknown provider "nowhere"; this build has claude-agent-sdk, gitagent, managed-agents, stub$'
+stderr '^Error: unknown provider "nowhere"; this build has claude-agent-sdk, gitagent, managed-agents, openbot, stub$'
 
 ! exec solaria plan -t unknown-placement
 stderr '^Error: provider stub has no placement "cloud"; it has \[file\]$'

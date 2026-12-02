@@ -205,7 +205,10 @@ type agentState struct {
 	// LockedDigest is the resolvedDigest solaria.lock pins the agent to.
 	LockedDigest string `json:"lockedDigest,omitempty"`
 	// Run is the command that starts the agent, ready for a shell.
-	Run        string            `json:"run,omitempty"`
+	Run string `json:"run,omitempty"`
+	// Steps is the file with the steps that finish the agent's last apply
+	// on its host, for providers that leave some to a person (ADR 0026).
+	Steps      string            `json:"steps,omitempty"`
 	Invocation *state.Invocation `json:"invocation,omitempty"`
 	// Environment is the host object of the agent's Environment, to start
 	// sessions in, on hosts that keep one.
@@ -339,6 +342,7 @@ func collectStatus(set *config.Set, st *state.State, lock *lockfile.File) (envSt
 		as.AppliedAt = &applied
 		as.Configuration = compareConfig(e, d)
 		as.Run = e.Binding.Outputs["run"]
+		as.Steps = e.Binding.Outputs["steps"]
 		as.Invocation = e.Binding.Invocation
 		for _, name := range slices.Sorted(maps.Keys(e.Definition.Vaults)) {
 			if v := st.Vaults[v1alpha1.KindVault+"/"+name]; v != nil {
@@ -557,6 +561,9 @@ func writeInvocation(b *strings.Builder, env string, as agentState) {
 	}
 	if as.Runtime != "" {
 		fmt.Fprintf(b, "  runtime: %s\n", as.Runtime)
+	}
+	if as.Steps != "" {
+		fmt.Fprintf(b, "  steps: %s, to finish the last apply on the host; Solaria can't tell whether they're done\n", as.Steps)
 	}
 	if as.Run == "" && inv == nil {
 		fmt.Fprintf(b, "  %s runs the agent on its host; there's no command to start it.\n", as.Provider)

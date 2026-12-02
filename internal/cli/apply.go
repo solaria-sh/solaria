@@ -300,6 +300,13 @@ func summary(w io.Writer, operation string, plan *engine.Plan, applyErr error) {
 			}
 		}
 	}
+	// Steps a person takes on the host to finish (ADR 0026).
+	for _, h := range plan.Handoffs {
+		fmt.Fprintf(&b, "\n%s (also in %s):\n", h.Title, h.File)
+		for i, s := range h.Steps {
+			fmt.Fprintf(&b, "  %d. %s\n", i+1, s)
+		}
+	}
 	_, _ = io.WriteString(w, b.String())
 }
 

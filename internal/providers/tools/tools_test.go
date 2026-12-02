@@ -8,7 +8,10 @@ import (
 func TestFor(t *testing.T) {
 	for _, p := range Providers() {
 		got, ok := For(p)
-		if !ok || len(got) == 0 || !slices.IsSorted(got) || len(slices.Compact(slices.Clone(got))) != len(got) {
+		// OpenBot's list is empty: its agents get their own provider's
+		// tools, which Solaria doesn't set.
+		empty := len(got) == 0 && p != "openbot"
+		if !ok || empty || !slices.IsSorted(got) || len(slices.Compact(slices.Clone(got))) != len(got) {
 			t.Errorf("%s: %v, %v: want a sorted list without duplicates", p, got, ok)
 		}
 	}

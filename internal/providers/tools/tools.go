@@ -33,6 +33,10 @@ var byProvider = map[string][]string{
 	// agent_toolset_20260401, the toolset every Managed Agents agent gets:
 	// one per tool config type in the SDK.
 	"managed-agents": {"bash", "edit", "glob", "grep", "read", "web_fetch", "web_search", "write"},
+	// OpenBot's agents get the tools of the provider each one runs, such as
+	// Claude Code or Codex, under OpenBot's access settings, which Solaria
+	// doesn't set (ADR 0026). So there are none to name.
+	"openbot": {},
 	// The stub is a fake host for tests and examples, so its tools are made
 	// up.
 	"stub": {"edit", "glob", "grep", "read", "shell", "web_fetch", "web_search", "write"},

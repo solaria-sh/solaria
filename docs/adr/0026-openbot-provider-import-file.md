@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-02
 decision-makers: Renan Tarouco da Fonseca
 ---
@@ -143,3 +143,13 @@ Finish in OpenBot (also in .solaria/openbot/my-openbot/1/STEPS.md):
 - [ADR 0024](0024-routines.md): the Routine kind.
 - [ADR 0025](0025-mcp-oauth-sign-in.md): MCP OAuth. In OpenBot, the person signs in in the app, so this provider prints the step instead of using `solaria mcp login`.
 - If OpenBot later publishes an interface for creating and changing agents, a new ADR can replace the printed steps with calls, keeping the bundle as the fallback.
+
+### Implementation notes (2026-12-02)
+
+- **Engine hook.** A provider that implements `provider.Finisher` gets one `Finish` call after every step of an apply, also when a step failed, so the steps for what was applied always reach the person. Its `Handoff` (a title, the steps, and the file that holds them) is printed after the apply summary. Providers get the serial the apply writes as `provider.Options.NextSerial`.
+- **Import entry point.** In the app, the import is in Server settings (the server menu, at the top of the sidebar), Import, Grok Bot, Choose export file. That choice reads any file in OpenBot's import format; the steps say so.
+- **Agent fields.** `spec.providers.openbot` takes `title` only. The avatar is left out, since it would be an image file to carry.
+- **Routine options** use OpenBot's own names and values: `limitPolicy` (`wait`, `skip`), `missedPolicy` (`skip`, `run-once`) and `runIn` (`chat`, `thread`). The import file doesn't read them, so each is a step.
+- **Narrowing.** `allowTools` fails plan, since OpenBot gives an agent every tool of a server it may use. A Vault credential for an `env` variable fails too, since OpenBot agents have no variables of their own.
+- **Status.** `solaria status` names the `STEPS.md` of each agent's last apply with steps, from the `steps` output of its binding.
+- **Confirmed on a real OpenBot.** On 2026-12-02, a generated `import.zip` with one agent, one skill and a routine on a custom schedule imported cleanly into OpenBot 0.81.3 through Server settings, Import, Grok Bot.
