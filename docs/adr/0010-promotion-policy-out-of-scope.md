@@ -32,7 +32,7 @@ Building blocks Solaria provides:
 - environments, which can model stages like `shadow`;
 - outputs other tools can read, such as the current host binding.
 
-Triggers and evals are also out of v0's scope.
+Triggers and evals are also out of v0's scope. ADR 0024 proposes bringing schedules that a host runs into scope as a `Routine` kind; event triggers and evals would stay out.
 
 ### Consequences
 
