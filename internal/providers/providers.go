@@ -10,6 +10,7 @@ import (
 	"github.com/solaria-sh/solaria/internal/providers/claudeagentsdk"
 	"github.com/solaria-sh/solaria/internal/providers/gitagent"
 	"github.com/solaria-sh/solaria/internal/providers/managedagents"
+	"github.com/solaria-sh/solaria/internal/providers/openbot"
 	"github.com/solaria-sh/solaria/internal/providers/stub"
 )
 
@@ -17,6 +18,7 @@ var factories = map[string]provider.Factory{
 	claudeagentsdk.Name: claudeagentsdk.New,
 	gitagent.Name:       gitagent.New,
 	managedagents.Name:  managedagents.New,
+	openbot.Name:        openbot.New,
 	stub.Name:           stub.New,
 }
 

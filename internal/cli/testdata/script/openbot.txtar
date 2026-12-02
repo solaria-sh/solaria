@@ -1,0 +1,241 @@
+# The openbot provider writes an OpenBot import file and prints the steps
+# the import can't do (ADR 0026).
+cd proj
+exec solaria validate
+stdout '^valid: '
+exec solaria plan -t mine
+cmp stdout plan-create.txt
+
+# Apply writes the bundle for serial 1 and prints its steps.
+exec solaria apply -t mine --auto-approve
+cmp stdout apply-create.txt
+exists .solaria/openbot/mine/1/import.zip
+cmp .solaria/openbot/mine/1/triager/AGENTS.md triager.md
+cmp .solaria/openbot/mine/1/STEPS.md steps-create.md
+! exists .solaria/openbot/mine/1/routines
+
+# Status points at the steps; nothing changed, so nothing to do.
+exec solaria status -t mine -a triager
+stdout '^  steps: \.solaria/openbot/mine/1/STEPS\.md, to finish the last apply on the host; Solaria can''t tell whether they''re done$'
+exec solaria plan -t mine --detailed-exitcode
+stdout 'No changes'
+
+# Later applies list only what changed, and no import file.
+cp triager-v2.md triager.md
+replace solaria.yaml '"0 9 * * 1-5"' '"30 8 * * 1-5"'
+replace solaria.yaml 'tools: {mcp: [{ref: linear}]}' 'tools: {mcp: [{ref: linear}, {ref: files}]}'
+replace solaria.yaml 'limitPolicy: wait' 'limitPolicy: skip'
+replace solaria.yaml 'Triage the queue.' 'Triage the queue, oldest first.'
+exec solaria plan -t mine
+stdout '^      note: after apply, in OpenBot: paste its instructions, let it use MCP server files$'
+stdout '^      note: after apply, in OpenBot: edit it$'
+exec solaria apply -t mine --auto-approve
+cmp stdout apply-update.txt
+! exists .solaria/openbot/mine/2/import.zip
+cmp .solaria/openbot/mine/2/routines/triage.md triage-task.txt
+
+# Removing an agent from the target lists its deletion.
+replace solaria.yaml 'name: writer, labels: {openbot: "yes"}' 'name: writer, labels: {openbot: "no"}'
+exec solaria apply -t mine --auto-approve
+stdout '^  1\. Delete the agent writer in OpenBot\. Its routines go with it\.$'
+
+# What OpenBot can't take fails before apply.
+cd ../broken
+! exec solaria plan -t mine
+stderr 'Agent/narrow on openbot: spec.tools.mcp "linear" narrows its tools, and OpenBot gives an agent every tool of a server it may use; remove the list or use another provider$'
+stderr 'Agent/narrow on openbot: spec.providers.openbot.avatar isn''t an OpenBot field; the provider knows title$'
+stderr 'Routine/daily on openbot: spec.providers.openbot.missedPolicy must be skip or run-once$'
+
+-- proj/solaria.yaml --
+apiVersion: solaria.sh/v1alpha1
+kind: Agent
+metadata: {name: triager, labels: {openbot: "yes"}}
+spec:
+  description: Takes the triage queue to ready-for-planning
+  instructions: [triager.md]
+  model: {preferred: "anthropic:claude-sonnet-5-5", effort: high}
+  skills: [skills/triage]
+  tools: {mcp: [{ref: linear}]}
+  providers:
+    openbot: {title: Triage lead}
+---
+apiVersion: solaria.sh/v1alpha1
+kind: Agent
+metadata: {name: writer, labels: {openbot: "yes"}}
+spec:
+  instructions: [writer.md]
+  model: {preferred: "anthropic:claude-haiku-5-5"}
+---
+apiVersion: solaria.sh/v1alpha1
+kind: McpServer
+metadata: {name: linear}
+spec:
+  remotes:
+    - type: streamable-http
+      url: https://mcp.linear.app/mcp
+      oauth: {}
+---
+apiVersion: solaria.sh/v1alpha1
+kind: McpServer
+metadata: {name: files}
+spec:
+  packages:
+    - registryType: npm
+      identifier: "@modelcontextprotocol/server-filesystem"
+      version: 2026.1.14
+      transport: {type: stdio}
+      packageArguments: [{type: positional, value: /tmp/shared}]
+      environmentVariables: [{name: API_TOKEN, secretRef: FILES_TOKEN}]
+---
+apiVersion: solaria.sh/v1alpha1
+kind: Routine
+metadata: {name: triage}
+spec:
+  agent: {ref: triager}
+  schedule: {cron: "0 9 * * 1-5", timezone: America/Sao_Paulo}
+  task: {text: "Triage the queue."}
+  providers:
+    openbot: {limitPolicy: wait}
+---
+apiVersion: solaria.sh/v1alpha1
+kind: Target
+metadata: {name: mine}
+spec:
+  provider: openbot
+  placement: app
+  agents: {selector: {matchLabels: {openbot: "yes"}}}
+  routines: [{ref: triage}]
+-- proj/triager.md --
+You triage the queue.
+-- proj/triager-v2.md --
+You triage the queue, oldest first.
+-- proj/writer.md --
+You write release notes.
+-- proj/triage-task.txt --
+Triage the queue, oldest first.
+-- proj/skills/triage/SKILL.md --
+---
+name: triage
+description: How to triage an issue
+---
+Read it, label it, size it.
+-- proj/plan-create.txt --
+Target mine (openbot/app)
+
+  + Agent/triager
+      resolvedDigest: sha256:c428617edf22
+      note: after apply, in OpenBot: import it, paste its instructions, choose its model, let it use MCP server linear
+
+  + Agent/writer
+      resolvedDigest: sha256:6e8807fa8c9d
+      note: after apply, in OpenBot: import it, paste its instructions, choose its model
+
+  + Routine/triage
+      runs: Agent/triager, at "0 9 * * 1-5" in America/Sao_Paulo
+      digest: sha256:a6e1fb279491
+      note: after apply, in OpenBot: add it to triager, or the import file does when the agent is new
+
+Plan: 3 to create, 0 to update, 0 to replace, 0 to delete.
+-- proj/apply-create.txt --
+Target mine (openbot/app)
+
+  + Agent/triager
+      resolvedDigest: sha256:c428617edf22
+      note: after apply, in OpenBot: import it, paste its instructions, choose its model, let it use MCP server linear
+
+  + Agent/writer
+      resolvedDigest: sha256:6e8807fa8c9d
+      note: after apply, in OpenBot: import it, paste its instructions, choose its model
+
+  + Routine/triage
+      runs: Agent/triager, at "0 9 * * 1-5" in America/Sao_Paulo
+      digest: sha256:a6e1fb279491
+      note: after apply, in OpenBot: add it to triager, or the import file does when the agent is new
+
+Plan: 3 to create, 0 to update, 0 to replace, 0 to delete.
+
+Apply complete: 3 created, 0 updated, 0 replaced, 0 deleted. State serial 1.
+  Agent/triager: triager (sha256:c428617edf22)
+  Agent/writer: writer (sha256:6e8807fa8c9d)
+
+Finish in OpenBot (also in .solaria/openbot/mine/1/STEPS.md):
+  1. Import .solaria/openbot/mine/1/import.zip: in OpenBot, click the server name at the top of the sidebar, then Server settings, Import, Grok Bot, Choose export file. (That choice reads any file in OpenBot's import format.) It adds triager and writer. If OpenBot asks about duplicate agents, one with the same name is there already: cancel, rename or delete it, and import again.
+  2. triager: in its settings, Instructions, replace everything with the contents of .solaria/openbot/mine/1/triager/AGENTS.md.
+  3. triager: in its settings, Provider settings, choose the model claude-sonnet-5-5 from anthropic, with reasoning effort high.
+  4. triager: in the routine triage, set "If the account is at its limit" to "Wait and run after the reset".
+  5. writer: in its settings, Instructions, replace everything with the contents of .solaria/openbot/mine/1/writer/AGENTS.md.
+  6. writer: in its settings, Provider settings, choose the model claude-haiku-5-5 from anthropic.
+  7. MCP server linear: if it isn't in OpenBot yet, add it in Settings, Connectors and MCP servers, Connect to a custom MCP: name linear; transport HTTP; address https://mcp.linear.app/mcp. Sign in to it when OpenBot asks. Then let triager use it.
+-- proj/steps-create.md --
+# Finish in OpenBot
+
+Solaria wrote these steps when it applied target mine (state serial 1). Do them in order. Paths start at the project folder.
+
+1. Import .solaria/openbot/mine/1/import.zip: in OpenBot, click the server name at the top of the sidebar, then Server settings, Import, Grok Bot, Choose export file. (That choice reads any file in OpenBot's import format.) It adds triager and writer. If OpenBot asks about duplicate agents, one with the same name is there already: cancel, rename or delete it, and import again.
+2. triager: in its settings, Instructions, replace everything with the contents of .solaria/openbot/mine/1/triager/AGENTS.md.
+3. triager: in its settings, Provider settings, choose the model claude-sonnet-5-5 from anthropic, with reasoning effort high.
+4. triager: in the routine triage, set "If the account is at its limit" to "Wait and run after the reset".
+5. writer: in its settings, Instructions, replace everything with the contents of .solaria/openbot/mine/1/writer/AGENTS.md.
+6. writer: in its settings, Provider settings, choose the model claude-haiku-5-5 from anthropic.
+7. MCP server linear: if it isn't in OpenBot yet, add it in Settings, Connectors and MCP servers, Connect to a custom MCP: name linear; transport HTTP; address https://mcp.linear.app/mcp. Sign in to it when OpenBot asks. Then let triager use it.
+-- proj/apply-update.txt --
+Target mine (openbot/app)
+
+  ~ Agent/triager
+      ~ instructions[0]: text changed (1 line -> 1 line)
+      ~ tools.mcp.files: (none) -> {allowTools, spec}
+      resolvedDigest: sha256:c428617edf22 -> sha256:2ade9b950c73
+      note: after apply, in OpenBot: paste its instructions, let it use MCP server files
+
+  ~ Routine/triage (runs Agent/triager's new version)
+      ~ cron: "0 9 * * 1-5" -> "30 8 * * 1-5"
+      ~ options.limitPolicy: "wait" -> "skip"
+      ~ task: "Triage the queue." -> "Triage the queue, oldest first."
+      note: after apply, in OpenBot: edit it
+
+Plan: 0 to create, 2 to update, 0 to replace, 0 to delete.
+
+Apply complete: 0 created, 2 updated, 0 replaced, 0 deleted. State serial 2.
+  Agent/triager: triager (sha256:2ade9b950c73)
+
+Finish in OpenBot (also in .solaria/openbot/mine/2/STEPS.md):
+  1. triager: in its settings, Instructions, replace everything with the contents of .solaria/openbot/mine/2/triager/AGENTS.md.
+  2. triager: in its Routines, edit the routine triage: change the schedule to a custom schedule "30 8 * * 1-5" in America/Sao_Paulo, and the instruction to the contents of .solaria/openbot/mine/2/routines/triage.md.
+  3. triager: in the routine triage, set "If the account is at its limit" to "Skip this run".
+  4. MCP server files: if it isn't in OpenBot yet, add it in Settings, Connectors and MCP servers, Connect to a custom MCP: name files; transport stdio; command npx; arguments -y @modelcontextprotocol/server-filesystem@2026.1.14 /tmp/shared; environment variable API_TOKEN: the secret FILES_TOKEN. Then let triager use it.
+-- broken/solaria.yaml --
+apiVersion: solaria.sh/v1alpha1
+kind: Agent
+metadata: {name: narrow}
+spec:
+  instructions: [a.md]
+  model: {preferred: "anthropic:claude-haiku-5-5"}
+  tools: {mcp: [{ref: linear, allowTools: [list_issues]}]}
+  providers:
+    openbot: {avatar: me.png}
+---
+apiVersion: solaria.sh/v1alpha1
+kind: McpServer
+metadata: {name: linear}
+spec:
+  remotes: [{type: streamable-http, url: "https://mcp.linear.app/mcp"}]
+---
+apiVersion: solaria.sh/v1alpha1
+kind: Routine
+metadata: {name: daily}
+spec:
+  agent: {ref: narrow}
+  schedule: {cron: "0 9 * * *", timezone: UTC}
+  task: {text: Go.}
+  providers:
+    openbot: {missedPolicy: later}
+---
+apiVersion: solaria.sh/v1alpha1
+kind: Target
+metadata: {name: mine}
+spec:
+  provider: openbot
+  placement: app
+  routines: [{ref: daily}]
+-- broken/a.md --
+Hi.

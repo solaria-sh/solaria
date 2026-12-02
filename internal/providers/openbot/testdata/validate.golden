@@ -1,0 +1,8 @@
+Agent/triager on openbot: spec.providers.openbot.avatar isn't an OpenBot field; the provider knows title
+Agent/triager on openbot: spec.providers.openbot.title is longer than OpenBot's 120 characters
+Agent/triager on openbot: spec.description has 2001 characters, and OpenBot takes 2000
+Agent/triager on openbot: the instructions have 32002 characters, and OpenBot takes 32000
+Agent/triager on openbot: spec.tools.mcp "linear" narrows its tools, and OpenBot gives an agent every tool of a server it may use; remove the list or use another provider
+Agent/triager on openbot: Vault "env" sets the variable X, and OpenBot agents have no variables of their own; put it on the MCP server that needs it
+Routine/triage on openbot: spec.providers.openbot.limitPolicy must be wait or skip
+Routine/triage on openbot: spec.providers.openbot.when isn't an OpenBot routine option; it knows limitPolicy, missedPolicy, runIn

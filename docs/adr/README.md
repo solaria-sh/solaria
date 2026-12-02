@@ -29,6 +29,6 @@ Each significant design decision is recorded here using [MADR](https://adr.githu
 | [0023](0023-provider-native-builtin-tools.md) | Built-in tools use each host's own names, listed per provider | accepted |
 | [0024](0024-routines.md) | A Routine runs an agent on a schedule, in the targets that list it | accepted |
 | [0025](0025-mcp-oauth-sign-in.md) | Remote MCP servers can declare MCP OAuth, and Solaria signs in per target | accepted |
-| [0026](0026-openbot-provider-import-file.md) | The `openbot` provider writes an OpenBot import file and prints the steps it can't do | proposed |
+| [0026](0026-openbot-provider-import-file.md) | The `openbot` provider writes an OpenBot import file and prints the steps it can't do | accepted |
 
 ADRs 0005–0009 were revised on 2026-11-04 with findings from the [M1 spikes](../spikes/). ADR 0008 records the digest input format since M3.

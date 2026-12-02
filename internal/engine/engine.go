@@ -87,6 +87,10 @@ type Plan struct {
 	Routines []*provider.RoutinePlan
 	// Diagnostics are warnings found while planning.
 	Diagnostics diag.List
+	// Handoffs are the steps a person takes on the host to finish the
+	// apply, from providers that implement provider.Finisher (ADR 0026).
+	// Apply sets them.
+	Handoffs []*provider.Handoff
 
 	state     *state.State
 	providers map[string]provider.Provider
@@ -700,6 +704,22 @@ func (e *Engine) Apply(ctx context.Context, plan *Plan) error {
 			break
 		}
 	}
+	// Finish even after an error: what was applied is in state, and its
+	// steps must reach the person.
+	for _, n := range slices.Sorted(maps.Keys(plan.providers)) {
+		f, ok := plan.providers[n].(provider.Finisher)
+		if !ok {
+			continue
+		}
+		h, err := f.Finish(ctx)
+		if err != nil {
+			applyErr = errors.Join(applyErr, fmt.Errorf("finish %s: %w", n, err))
+			continue
+		}
+		if h != nil && len(h.Steps) > 0 {
+			plan.Handoffs = append(plan.Handoffs, h)
+		}
+	}
 	if err := e.Backend.Write(plan.state); err != nil {
 		return errors.Join(applyErr, fmt.Errorf("write state: %w", err))
 	}
@@ -891,7 +911,10 @@ func (e *Engine) provider(plan *Plan, name string) (provider.Provider, error) {
 	if p, ok := plan.providers[name]; ok {
 		return p, nil
 	}
-	p, err := e.NewProvider(name, provider.Options{Target: plan.Target, WorkDir: e.WorkDir, Log: e.Log, SignIns: e.SignIns})
+	p, err := e.NewProvider(name, provider.Options{
+		Target: plan.Target, WorkDir: e.WorkDir, Log: e.Log, SignIns: e.SignIns,
+		NextSerial: plan.state.Serial + 1,
+	})
 	if err != nil {
 		return nil, err
 	}

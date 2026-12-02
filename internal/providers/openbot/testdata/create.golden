@@ -1,0 +1,70 @@
+=== handoff Finish in OpenBot, .solaria/openbot/mine/1/STEPS.md
+=== STEPS.md
+# Finish in OpenBot
+
+Solaria wrote these steps when it applied target mine (state serial 1). Do them in order. Paths start at the project folder.
+
+1. Import .solaria/openbot/mine/1/import.zip: in OpenBot, click the server name at the top of the sidebar, then Server settings, Import, Grok Bot, Choose export file. (That choice reads any file in OpenBot's import format.) It adds triager and writer. If OpenBot asks about duplicate agents, one with the same name is there already: cancel, rename or delete it, and import again.
+2. triager: in its settings, Instructions, replace everything with the contents of .solaria/openbot/mine/1/triager/AGENTS.md.
+3. triager: in its settings, Provider settings, choose the model claude-sonnet-5-5 from anthropic.
+4. triager: in the routine triage, set "If OpenBot was closed at the scheduled time" to "Run once when OpenBot opens".
+5. triager: in the routine triage, set "Run in a separate thread" to "on".
+6. writer: in its settings, Instructions, replace everything with the contents of .solaria/openbot/mine/1/writer/AGENTS.md.
+7. writer: in its settings, Provider settings, choose the model claude-sonnet-5-5 from anthropic, with reasoning effort low.
+8. MCP server github: if it isn't in OpenBot yet, add it in Settings, Connectors and MCP servers, Connect to a custom MCP: name github; transport HTTP; address https://api.githubcopilot.com/mcp/. Then let writer use it.
+9. MCP server linear: if it isn't in OpenBot yet, add it in Settings, Connectors and MCP servers, Connect to a custom MCP: name linear; transport HTTP; address https://mcp.linear.app/mcp; header X-Team: core; header Authorization: Bearer, a space, then the secret LINEAR_TOKEN. Then let triager and writer use it.
+=== import.zip: agents/triager/skills/triage/SKILL.md
+---
+name: triage
+description: Triage
+---
+Label it.
+=== import.zip: openbot-import.json
+{
+  "agents": [
+    {
+      "description": "Takes the queue to ready",
+      "key": "triager",
+      "memories": [],
+      "name": "triager",
+      "routines": [
+        {
+          "active": true,
+          "instruction": "Triage the queue.",
+          "name": "triage",
+          "schedule": {
+            "expression": "0 9 * * 1-5",
+            "kind": "custom"
+          },
+          "timezone": "UTC"
+        }
+      ],
+      "skills": [
+        "agents/triager/skills/triage"
+      ],
+      "title": "Triage lead"
+    },
+    {
+      "description": "Takes the queue to ready",
+      "key": "writer",
+      "memories": [],
+      "name": "writer",
+      "routines": [],
+      "skills": []
+    }
+  ],
+  "channels": [],
+  "format": "openbot-agent-import",
+  "source": {
+    "app": "solaria"
+  },
+  "version": 1
+}
+=== triager/AGENTS.md
+You triage.
+
+Oldest first.
+=== writer/AGENTS.md
+You triage.
+
+Oldest first.
