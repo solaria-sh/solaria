@@ -106,3 +106,4 @@ Testscript scripts cover `solaria lock`, a matching plan, each of the three mism
 - [ADR 0009](0009-state.md): state, history and rollback.
 - [ADR 0010](0010-promotion-policy-out-of-scope.md): promotion policy stays out of Solaria.
 - [Terraform dependency lock file](https://developer.hashicorp.com/terraform/language/files/dependency-lock), which pins provider versions rather than deployed objects, and [Argo CD tracking strategies](https://argo-cd.readthedocs.io/en/stable/user-guide/tracking_strategies/) for the git-revision option.
+- Added 2026-12-02: ADR 0024 pins each routine a target lists, under the target's `routines`, keyed by logical ID with its `digest` and `commit`. Plan checks them like agents' pins, and `solaria lock -r <routine>` updates one. The field is left out when a target has no routines, so existing lock files are unchanged.

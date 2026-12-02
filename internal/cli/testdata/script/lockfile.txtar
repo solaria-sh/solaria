@@ -98,7 +98,7 @@ exec solaria validate
 exec solaria lock -t gone --remove
 stdout '^Target "gone" isn''t in solaria.lock; nothing to do.$'
 ! exec solaria lock -t prod --remove -a triage
-stderr '^Error: --remove unpins the whole target; it doesn''t take -a$'
+stderr '^Error: --remove unpins the whole target; it doesn''t take -a or -r$'
 
 cp good.lock solaria.lock
 replace solaria.lock '"resolvedDigest": "sha256:' '"resolvedDigest": "sha256:zz'

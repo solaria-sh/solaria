@@ -13,11 +13,13 @@ import (
 
 	"github.com/solaria-sh/solaria/internal/api/v1alpha1"
 	"github.com/solaria-sh/solaria/internal/config"
+	"github.com/solaria-sh/solaria/internal/cron"
 	"github.com/solaria-sh/solaria/internal/lockfile"
 	"github.com/solaria-sh/solaria/internal/provider"
 	"github.com/solaria-sh/solaria/internal/providers/container"
 	"github.com/solaria-sh/solaria/internal/resolve"
 	"github.com/solaria-sh/solaria/internal/state"
+	"github.com/solaria-sh/solaria/internal/validate"
 )
 
 func newStatusCommand() *cobra.Command {
@@ -30,8 +32,10 @@ func newStatusCommand() *cobra.Command {
 		Use:   "status [-t <target> [-a <agent>]] [path...]",
 		Short: "Show what is deployed, and whether it matches the configuration",
 		Long: `Status reads the state of one target, or of every target that has
-state, and compares each agent's recorded digest with the configuration. It
-doesn't contact any host; run plan to check for drift.
+state, and compares each agent's and routine's recorded digest with the
+configuration. For each routine it shows the schedule and when it next
+fires, worked out from the expression. It doesn't contact any host; run
+plan to check for drift.
 
 With -a, it shows one agent and how to start it: the command, how it takes
 the task, and the variables it needs. -o json gives the same in a documented
@@ -129,6 +133,31 @@ type envStatus struct {
 	// Vaults are host vaults, for providers that keep them (ADR 0016).
 	Vaults []hostStatus `json:"vaults,omitempty"`
 	Agents []agentState `json:"agents"`
+	// Routines are the schedules that run the agents (ADR 0024).
+	Routines []routineStatus `json:"routines,omitempty"`
+}
+
+// routineStatus is a routine's schedule on its host.
+type routineStatus struct {
+	LogicalID string `json:"logicalId"`
+	Provider  string `json:"provider,omitempty"`
+	Placement string `json:"placement,omitempty"`
+	HostID    string `json:"hostId,omitempty"`
+	// Agent is the logical ID of the agent each run starts.
+	Agent string `json:"agent"`
+	// Cron and Timezone are the schedule as applied, or as configured
+	// when the routine isn't applied.
+	Cron      string     `json:"cron"`
+	Timezone  string     `json:"timezone"`
+	Digest    string     `json:"digest,omitempty"`
+	AppliedAt *time.Time `json:"appliedAt,omitempty"`
+	// Configuration compares what was applied with the configuration.
+	Configuration configStatus `json:"configuration"`
+	// LockedDigest is the digest solaria.lock pins the routine to.
+	LockedDigest string `json:"lockedDigest,omitempty"`
+	// NextRuns are the next times the schedule fires, worked out from the
+	// expression; a host may skip a run, for example while paused.
+	NextRuns []time.Time `json:"nextRuns,omitempty"`
 }
 
 type hostStatus struct {
@@ -237,6 +266,11 @@ func collectStatus(set *config.Set, st *state.State, lock *lockfile.File) (envSt
 			desired[agents[i].ID()] = &agents[i]
 		}
 	}
+	routines, err := routineStatuses(set, st, lock, es.InConfiguration)
+	if err != nil {
+		return es, err
+	}
+	es.Routines = routines
 	var pins map[string]lockfile.Entry
 	if es.Locked {
 		pins = lock.Targets[st.Target].Agents
@@ -327,12 +361,89 @@ func (es envStatus) only(name string) (envStatus, error) {
 	id := v1alpha1.KindAgent + "/" + name
 	for _, as := range es.Agents {
 		if as.LogicalID == id {
-			es.Environments, es.Vaults = nil, nil
+			es.Environments, es.Vaults, es.Routines = nil, nil, nil
 			es.Agents = []agentState{as}
 			return es, nil
 		}
 	}
 	return es, fmt.Errorf("agent %q isn't in the state of Target %q, and its configuration doesn't select it", name, es.Name)
+}
+
+// routineStatuses lists the routines in the state, and those the target
+// lists that aren't applied yet.
+func routineStatuses(set *config.Set, st *state.State, lock *lockfile.File, inConfig bool) ([]routineStatus, error) {
+	desired := map[string]*resolve.Routine{}
+	if inConfig {
+		listed, err := resolve.Routines(set, st.Target)
+		if err != nil {
+			return nil, err
+		}
+		for i := range listed {
+			desired[listed[i].ID()] = &listed[i]
+		}
+	}
+	var pins map[string]lockfile.RoutineEntry
+	if lock.Locked(st.Target) {
+		pins = lock.Targets[st.Target].Routines
+	}
+	ids := st.RoutineIDs()
+	for id := range desired {
+		if st.Routines[id] == nil {
+			ids = append(ids, id)
+		}
+	}
+	slices.Sort(ids)
+	var out []routineStatus
+	for _, id := range ids {
+		e, d := st.Routines[id], desired[id]
+		rs := routineStatus{LogicalID: id, LockedDigest: pins[id].Digest}
+		if e == nil {
+			rs.Agent, rs.Cron, rs.Timezone = d.Agent, d.Cron, d.Timezone
+			rs.Configuration = configNotApplied
+		} else {
+			applied := e.AppliedAt
+			rs.Provider, rs.Placement, rs.HostID = e.Provider, e.Placement, e.Binding.HostID
+			rs.Agent, rs.Cron, rs.Timezone = e.Agent, e.Cron, e.Timezone
+			rs.Digest, rs.AppliedAt = e.RoutineDigest, &applied
+			switch {
+			case d == nil:
+				rs.Configuration = configRemoved
+			case d.Digest == e.RoutineDigest:
+				rs.Configuration = configUpToDate
+			default:
+				rs.Configuration = configChanged
+			}
+			rs.NextRuns = nextRuns(e.Cron, e.Timezone, statusNow(), 3)
+		}
+		out = append(out, rs)
+	}
+	return out, nil
+}
+
+// statusNow is the time status works out next runs from.
+var statusNow = time.Now
+
+// nextRuns returns up to n times the schedule fires after from, or none
+// when the schedule can't be read.
+func nextRuns(expr, timezone string, from time.Time, n int) []time.Time {
+	s, err := cron.Parse(expr)
+	if err != nil {
+		return nil
+	}
+	loc, err := validate.LoadTimezone(timezone)
+	if err != nil {
+		return nil
+	}
+	var out []time.Time
+	for range n {
+		next := s.Next(from, loc)
+		if next.IsZero() {
+			break
+		}
+		out = append(out, next)
+		from = next
+	}
+	return out
 }
 
 func compareConfig(e *state.Entry, d *resolve.Agent) configStatus {
@@ -402,8 +513,30 @@ func writeStatus(w io.Writer, es envStatus, lockPath string, detail bool) error 
 			orDash(as.Version), provider.ShortDigest(as.ResolvedDigest), as.AppliedAt.Format("2006-01-02 15:04"),
 			as.Configuration.text(), lockCol(as.LockedDigest))
 	}
+	for _, rs := range es.Routines {
+		if rs.AppliedAt == nil {
+			_, _ = fmt.Fprintf(tw, "  %s\t-\t-\t-\t-\t-\t%s%s\n", rs.LogicalID, rs.Configuration.text(), lockCol(rs.LockedDigest))
+			continue
+		}
+		_, _ = fmt.Fprintf(tw, "  %s\t%s/%s\t%s\t-\t%s\t%s\t%s%s\n", rs.LogicalID, rs.Provider, rs.Placement, rs.HostID,
+			provider.ShortDigest(rs.Digest), rs.AppliedAt.Format("2006-01-02 15:04"), rs.Configuration.text(), lockCol(rs.LockedDigest))
+	}
 	if err := tw.Flush(); err != nil {
 		return err
+	}
+	if len(es.Routines) > 0 && !detail {
+		b.WriteString("\n")
+		for _, rs := range es.Routines {
+			fmt.Fprintf(&b, "  %s runs %s at %q in %s", rs.LogicalID, rs.Agent, rs.Cron, rs.Timezone)
+			if len(rs.NextRuns) > 0 {
+				next := make([]string, len(rs.NextRuns))
+				for i, t := range rs.NextRuns {
+					next[i] = t.Format("2006-01-02 15:04 MST")
+				}
+				fmt.Fprintf(&b, "; next: %s", strings.Join(next, ", "))
+			}
+			b.WriteString("\n")
+		}
 	}
 	if detail {
 		for _, as := range es.Agents {

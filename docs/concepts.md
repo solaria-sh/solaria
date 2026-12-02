@@ -25,13 +25,14 @@ The analogy stops at two points. Kubernetes runs a controller that reconciles al
 
 A Solaria project is a folder of YAML files. Each document in them is a resource with `apiVersion: solaria.sh/v1alpha1`, a `kind`, `metadata.name` and a `spec`. Solaria reads every `.yaml` and `.yml` file under the folder, except in hidden folders, `node_modules`, `vendor` and `testdata`.
 
-There are five kinds:
+There are six kinds:
 
 - **Agent**: what the agent is, whatever target runs it. Its instructions (Markdown files), model, [built-in tools](#built-in-tools) in each host's own names, MCP servers, [Agent Skills](https://agentskills.io), permissions and limits, whether it may change its [workspace](#the-workspace), and optionally the JSON its answer must match (see [Structured answers](#structured-answers)).
 - **McpServer**: an MCP server, in the shape of the [MCP Registry's `server.json`](https://github.com/modelcontextprotocol/registry): `packages` that run locally over stdio (npm, PyPI), `remotes` reached over HTTP, or both. Agents refer to servers by name with `ref:`, and can narrow them with `allowTools`.
 - **Target**: where agents run. It names a provider and a placement, and holds everything about the place rather than the agent: which Environments its agents get, the folder their runs work on, the values of their Environments' [setup steps](#setup-steps), the secret source, telemetry, per-agent overrides and host settings.
 - **Environment**: a sandbox, declared once and reused: the packages, network, resources and isolation the agent's tools run with, and the steps that prepare the workspace before a run. Targets give Environments to their agents. See [The sandbox](#the-sandbox).
 - **Vault**: credentials an agent may use, each naming a secret and what it unlocks. Agents list the vaults they use in `spec.vaults`. See [Credentials and vaults](#credentials-and-vaults).
+- **Routine**: a task that runs an agent on a schedule, in the targets that list it. See [Routines](#routines).
 
 CI/CD tools call a target an environment, as in dev, staging and prod. Solaria says target, and keeps "environment" for the sandbox, which is what hosts mean by it: a Managed Agents environment is the sandbox template a session starts in ([ADR 0020](adr/0020-targets-and-environments.md)).
 
@@ -131,6 +132,32 @@ spec:
 Once an agent lists a vault, it gets exactly the credentials of its vaults: a secret one of its servers needs that no vault grants for that server fails `validate`. An agent without vaults still gets every secret its servers name, and `validate` warns, so a project can move to vaults one agent at a time. A Vault never holds a value. The digest covers each credential's name, secret name and target, so granting one changes the agent's `resolvedDigest`.
 
 Where a vault's credentials reach the run depends on the provider. Launchers pass only the vault's credentials into the run: see [claude-agent-sdk](providers/claude-agent-sdk.md) and [gitagent](providers/gitagent.md#limits). On [managed-agents](providers/managed-agents.md#vaults), apply keeps a host vault for each Vault, which sessions attach, and `solaria apply --rotate-secrets` sends changed values to it.
+
+### Routines
+
+A Routine runs an agent on a schedule: a 5-field cron expression in an IANA timezone, and the task that starts each run, as text or a Markdown file ([ADR 0024](adr/0024-routines.md)). A target runs the routines it lists in `spec.routines`, and only those:
+
+```yaml
+apiVersion: solaria.sh/v1alpha1
+kind: Routine
+metadata: {name: nightly-review}
+spec:
+  agent: {ref: reviewer}
+  schedule: {cron: "0 18 * * 1-5", timezone: America/Sao_Paulo}
+  task: {file: tasks/nightly-review.md}
+---
+kind: Target
+metadata: {name: ma-cloud}
+spec:
+  provider: managed-agents
+  routines: [{ref: nightly-review}]
+```
+
+The expression takes numbers, `*`, lists, ranges and steps, what every host that schedules runs accepts; names such as `MON`, `L`, `W`, `#`, `?` and shortcuts such as `@daily` fail `validate`. The timezone must be an IANA name, never `Local`, so a schedule means the same on every machine. `validate` also fails a target that lists a routine whose agent it doesn't receive, and warns about a routine no target lists, or that several do, since it then runs in each.
+
+The routine is applied to the host's scheduler, which starts each run: Solaria still runs nothing (ADR 0002). Only providers whose host schedules runs can take one, so far [managed-agents](providers/managed-agents.md#routines). Plan fails for a target on any other provider that lists a routine.
+
+A routine has its own digest, over its agent's name, schedule, task text and provider fields, outside the agent's: a new schedule never redeploys the agent. When the agent gets a new version, or its Environment or a vault a new host object, apply moves the routine to it. `status` shows each routine's schedule and next runs, and `solaria.lock` pins its digest.
 
 ### The workspace
 
@@ -520,6 +547,7 @@ Scripts should read `solaria status -o json` rather than the state file, whose f
 | `environments` | On the target: the objects its provider keeps for Environments: `id`, `provider`, `placement`, `hostId`, `version`, `digest`, `appliedAt`, and `usedBy`, the agents the configuration gives each. On an agent: `environment`, the Environment's `name` and the `hostId` to start sessions in, when its provider keeps one. |
 | `vaults` | On the target: host vaults, when its provider keeps them, with the same fields as `environments`, `usedBy` being the agents whose sessions attach each. On an agent: the vaults to attach when starting a session, as `name` and `hostId`. |
 | `runtime` | What runs the agent loop, at the version applied: `gitagent@<commit>`, `@anthropic-ai/claude-agent-sdk@<version>` or `claude-agent-sdk@<version>`, or `agent_toolset_20260401` on Managed Agents, whose runtime can't be pinned. Results depend on the harness as well as the model, so compare it before comparing runs. Absent for agents applied before Solaria recorded it. |
+| `routines` | On the target: the [routines](#routines) it runs or has state for, each with `logicalId`, `provider`, `placement`, `hostId`, `agent`, `cron` and `timezone` as applied (as configured, when not applied), `digest`, `appliedAt`, `configuration` (`upToDate`, `changed`, `removed` or `notApplied`), `lockedDigest`, and `nextRuns`, the next three times the expression fires. `status` works these out without asking the host, so a run the host skips, for example while the routine is paused there, still shows. |
 | `annotations` | The agent's `metadata.annotations`, read from the configuration rather than state, since they're never applied. Absent for an agent the configuration no longer has. |
 | `configuration` | `upToDate`, `changed`, `overridesChanged` (only the target's overrides), `removed` (from the configuration), `notApplied`, or `noLongerSelected` (pinned in `solaria.lock`, neither applied nor selected). An agent that isn't applied has only `logicalId`, `annotations`, `configuration` and `lockedDigest`. |
 | `run` | The command for a POSIX shell, run from the workspace unless the target binds one. The task goes after it. |
@@ -542,15 +570,16 @@ Both name secrets, never their values.
 
 ## Pinning targets
 
-State records what is deployed. `solaria.lock` records the other half: what a target is allowed to run. It's a JSON file next to `.solaria/`, committed to git, that pins each agent of a target to its digests (ADR 0013):
+State records what is deployed. `solaria.lock` records the other half: what a target is allowed to run. It's a JSON file next to `.solaria/`, committed to git, that pins each agent and [routine](#routines) of a target to its digests (ADR 0013):
 
 ```console
 $ solaria lock -t prod
 Locked Target "prod" in solaria.lock:
-  +  Agent/triage  sha256:aee6fa6c5659
+  +  Agent/triage    sha256:aee6fa6c5659
+  +  Routine/weekly  sha256:5b0e17c2a94d
 ```
 
-Once a target is in the lock, `plan` and `apply` refuse to deploy anything else to it, before any host call. They fail when an agent's `resolvedDigest` differs from its pin, when the target selects an agent the lock doesn't list, and when the lock lists an agent the target no longer selects. Each error ends with the command that accepts the change:
+Once a target is in the lock, `plan` and `apply` refuse to deploy anything else to it, before any host call. They fail when an agent's `resolvedDigest` differs from its pin, when the target selects an agent the lock doesn't list, and when the lock lists an agent the target no longer selects; likewise for a routine's digest and the routines the target lists. Each error ends with the command that accepts the change:
 
 ```text
 solaria.lock: error: Target "prod" is locked to Agent/triage at resolvedDigest sha256:aee6…, but the configuration resolves to sha256:9d21…; run solaria lock -t prod -a triage to promote it
@@ -558,7 +587,7 @@ solaria.lock: error: Target "prod" is locked to Agent/triage at resolvedDigest s
 
 So promoting a change is: run `solaria lock -t prod -a triage`, commit, have the diff reviewed, and apply after the merge. When and whether to promote stays with your team.
 
-- Without `-a`, `lock` pins every agent the target selects and drops the rest. With `-a`, it updates only those agents.
+- Without `-a` or `-r`, `lock` pins every agent the target selects and every routine it lists, and drops the rest. With `-a` (agents) or `-r` (routines), it updates only those.
 - A pin whose digests haven't changed is left as it is, so the diff shows only real changes.
 - Each pin records the commit it was computed from, unless the worktree had uncommitted changes.
 - `lock` reads only the configuration: no state, no host. `--lock-file` points at another file.

@@ -1,0 +1,162 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://solaria.sh/schemas/v1alpha1/routine.json",
+  "$defs": {
+    "AgentRef": {
+      "properties": {
+        "ref": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Name of an Agent resource."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "ref"
+      ],
+      "description": "References an Agent resource."
+    },
+    "ObjectMeta": {
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 63,
+          "minLength": 1,
+          "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
+          "description": "Unique name per kind. Lowercase letters, digits and hyphens, starting and ending with a letter or digit, at most 63 characters."
+        },
+        "labels": {
+          "additionalProperties": {
+            "type": "string",
+            "maxLength": 63
+          },
+          "propertyNames": {
+            "maxLength": 253,
+            "pattern": "^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?[A-Za-z0-9]([-A-Za-z0-9_.]*[A-Za-z0-9])?$"
+          },
+          "type": "object",
+          "description": "Labels for selecting resources, for example from a Target's agents.selector."
+        },
+        "annotations": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "propertyNames": {
+            "maxLength": 253,
+            "pattern": "^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?[A-Za-z0-9]([-A-Za-z0-9_.]*[A-Za-z0-9])?$"
+          },
+          "type": "object",
+          "description": "Notes about how the resource is operated rather than what it is, such as an agent's owner, trigger or target autonomy. Keys are like label keys; values are any text. They're never part of a digest or sent to a host, so changing one changes nothing deployed. solaria status -o json shows an agent's."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "name"
+      ],
+      "description": "Identifies a resource."
+    },
+    "RoutineSpec": {
+      "properties": {
+        "description": {
+          "type": "string",
+          "description": "Description of the routine."
+        },
+        "agent": {
+          "$ref": "#/$defs/AgentRef",
+          "description": "The agent each run starts."
+        },
+        "schedule": {
+          "$ref": "#/$defs/Schedule",
+          "description": "When the routine runs."
+        },
+        "task": {
+          "$ref": "#/$defs/Task",
+          "description": "The message that starts each run."
+        },
+        "providers": {
+          "additionalProperties": {
+            "type": "object"
+          },
+          "type": "object",
+          "description": "Fields passed unchanged to one provider, keyed by provider name, such as a host's policy for missed runs. Each provider documents its own. Using them makes the routine less portable, and validate reports it."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "agent",
+        "schedule",
+        "task"
+      ],
+      "description": "What a routine runs, and when."
+    },
+    "Schedule": {
+      "properties": {
+        "cron": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A 5-field POSIX cron expression: minute, hour, day of month, month and day of week, each a number, *, a list (1,15), a range (9-17) or a step (*/15). Day of week is 0 to 7, where 0 and 7 are Sunday. Seconds, years, L, W, #, ? and shortcuts such as @daily aren't accepted, since a host may not take them."
+        },
+        "timezone": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The IANA timezone the expression is read in, such as America/Sao_Paulo or UTC, so the schedule means the same on every machine."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "cron",
+        "timezone"
+      ],
+      "description": "When a routine runs: a cron expression in a timezone."
+    },
+    "Task": {
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The message itself."
+        },
+        "file": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A Markdown file holding the message, relative to this file."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "description": "The message that starts each run of a routine: text, or a Markdown file. Set exactly one."
+    }
+  },
+  "properties": {
+    "apiVersion": {
+      "const": "solaria.sh/v1alpha1",
+      "description": "API version of this resource."
+    },
+    "kind": {
+      "const": "Routine",
+      "description": "Kind of this resource."
+    },
+    "metadata": {
+      "$ref": "#/$defs/ObjectMeta",
+      "description": "Identifies the routine."
+    },
+    "spec": {
+      "$ref": "#/$defs/RoutineSpec",
+      "description": "What runs, and when."
+    }
+  },
+  "additionalProperties": false,
+  "type": "object",
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata",
+    "spec"
+  ],
+  "title": "Solaria Routine",
+  "description": "Runs an agent on a schedule, in the targets that list it (ADR 0024). Each run starts the agent with the routine's task. The host keeps the schedule: a target whose provider can't schedule runs fails plan."
+}

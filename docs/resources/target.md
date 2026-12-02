@@ -2,7 +2,7 @@
 
 # Target
 
-Describes where and how agents run. A YAML document with `apiVersion: solaria.sh/v1alpha1` and `kind: Target`. The other resources are [Agent](agent.md), [Environment](environment.md), [McpServer](mcp-server.md) and [Vault](vault.md), and the [concepts](../concepts.md) explain how they fit together.
+Describes where and how agents run. A YAML document with `apiVersion: solaria.sh/v1alpha1` and `kind: Target`. The other resources are [Agent](agent.md), [Environment](environment.md), [McpServer](mcp-server.md), [Vault](vault.md) and [Routine](routine.md), and the [concepts](../concepts.md) explain how they fit together.
 
 ## Fields
 
@@ -51,6 +51,8 @@ The same rules are in the [JSON Schema](../../schemas/v1alpha1/), which `solaria
 | `spec.state.azureBlob.account` | string | yes | The storage account's name, as in <account>.blob.core.windows.net. Matches `^[a-z0-9]+$`. |
 | `spec.state.azureBlob.container` | string | yes | The container that holds the state. Solaria doesn't create it. Matches `^[a-z0-9](-?[a-z0-9])+$`. |
 | `spec.state.azureBlob.prefix` | string |  | A folder in the container for this project's state, such as solaria/reviewers, so several projects can share a container. The blob is <prefix>/<target>.json, or <target>.json without one. Matches `^[A-Za-z0-9_-][A-Za-z0-9_.-]*(/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*/?$`. |
+| `spec.routines` | list of objects |  | The Routines this target runs, by reference (ADR 0024). A target runs only the routines it lists, and none when this is omitted, so a team's schedule runs from the one target that lists it. Each routine's agent must be one this target receives, and the target's provider must be able to schedule runs. |
+| `spec.routines[].ref` | string | yes | Name of a Routine resource. |
 | `spec.overrides` | map of objects |  | Changes to agents in this target only, keyed by agent name. |
 | `spec.overrides.<name>.model` | object |  | Model fields to replace. |
 | `spec.overrides.<name>.model.preferred` | string |  | Preferred model, as provider:model. Matches `^[a-z][a-z0-9-]*:[^ ]+$`. |

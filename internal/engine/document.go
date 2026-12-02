@@ -40,6 +40,9 @@ type Document struct {
 	Environments []HostStep `json:"environments,omitempty"`
 	// Vaults are host vaults (ADR 0016), when the provider keeps them.
 	Vaults []HostStep `json:"vaults,omitempty"`
+	// Routines are the host's schedules (ADR 0024), when the target lists
+	// routines or its state has them.
+	Routines []HostStep `json:"routines,omitempty"`
 	// Agents has one step per agent in the configuration or the state,
 	// sorted by ID, no-ops included.
 	Agents      []AgentStep `json:"agents"`
@@ -85,8 +88,8 @@ type HostDigest struct {
 	Digest string `json:"digest"`
 }
 
-// HostStep is what the plan does to an Environment's host object or to a
-// host vault.
+// HostStep is what the plan does to an Environment's host object, a host
+// vault or a routine's schedule.
 type HostStep struct {
 	ID     string          `json:"id"`
 	Action provider.Action `json:"action"`
@@ -161,6 +164,19 @@ func (e *Engine) Document(p *Plan) *Document {
 			step.Before = &HostDigest{Digest: v.Prior.Digest}
 		}
 		d.Vaults = append(d.Vaults, step)
+	}
+	for _, r := range p.Routines {
+		// A routine's digest is its own (ADR 0024), the one the lock file
+		// pins, not the provider's.
+		var dg string
+		if r.Desired != nil {
+			dg = r.Desired.Digest
+		}
+		step := hostStep(r.ID, r.Action, dg, r.Changes, r.Reason, r.Notes)
+		if r.Prior != nil {
+			step.Before = &HostDigest{Digest: r.Prior.RoutineDigest}
+		}
+		d.Routines = append(d.Routines, step)
 	}
 	d.Summary.Create, d.Summary.Update, d.Summary.Replace, d.Summary.Delete = p.Counts()
 	return d
@@ -242,6 +258,7 @@ func (d *Document) Differences(fresh *Document) []string {
 
 	out = append(out, hostDifferences(d.Environments, fresh.Environments)...)
 	out = append(out, hostDifferences(d.Vaults, fresh.Vaults)...)
+	out = append(out, hostDifferences(d.Routines, fresh.Routines)...)
 	return out
 }
 

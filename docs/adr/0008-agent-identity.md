@@ -98,7 +98,7 @@ The agent and its tools can tag what they produce with the version that produced
 
 ### Annotations
 
-Added 2026-11-10. `metadata.annotations` is a map of strings for facts about how an agent is operated that aren't part of what it is: its trigger, owner, gates, the metric it's judged by, its target autonomy. Labels can't carry these, because label values are restricted and meant for selectors. ADR 0024 proposes moving schedules that a host runs into a `Routine` kind, which has a digest of its own; annotations would keep the triggers Solaria doesn't manage. Annotations are:
+Added 2026-11-10. `metadata.annotations` is a map of strings for facts about how an agent is operated that aren't part of what it is: its trigger, owner, gates, the metric it's judged by, its target autonomy. Labels can't carry these, because label values are restricted and meant for selectors. ADR 0024 moved schedules that a host runs into a `Routine` kind, which has a digest of its own; annotations keep the triggers Solaria doesn't manage. Annotations are:
 
 - left out of both digests, so changing one never redeploys anything;
 - never sent to hosts, so they cause no updates and no host metadata limits apply;

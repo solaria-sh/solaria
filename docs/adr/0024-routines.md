@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-02
 decision-makers: Renan Tarouco da Fonseca
 ---
@@ -72,8 +72,8 @@ spec:
 - **No scheduler fails plan.** A provider that can't schedule runs fails plan for a target that lists routines, naming the routine and the provider: today `claude-agent-sdk` (`process` and `docker`) and `gitagent`. Rendering OS timers (launchd, systemd, cron) or running a poller would make Solaria run things, which ADR 0002 rules out. Whether some other piece should cover hosts without a scheduler is a separate decision.
 - **Digest.** A routine has its own digest: RFC 8785 JSON over its agent's name, schedule, task text (a file's contents, not its path) and its provider fields for the target's provider. It's in neither of the agent's digests, so changing a schedule never redeploys the agent, and changing the agent never changes the routine's digest. Plan JSON shows each routine's digest, and the lock file pins it per target, as it pins agents (ADR 0013).
 - **State.** A Routine is a host-backed kind (ADR 0004): it gets a `routines` entry in the target's state with its host ID, digest and binding, like vaults (ADR 0016). Providers whose host schedules implement a `provider.RoutineHost` interface. The engine creates and updates routines after the agents they run, and deletes them before. A routine follows its agent's binding: when apply creates a new version of the agent, it updates the routine to run that version, and plan says why.
-- **Refresh and drift.** Refresh reads each routine back. A schedule, task or agent changed on the host shows as drift, and apply puts it back. A pause isn't in the spec, so a routine paused on the host isn't drift. `status` shows it paused, with the host's reason.
-- **Status.** `solaria status` lists routines next to agents: host ID, schedule, agent, digest, and the next runs when the host reports them. `status -o json` has the same.
+- **Refresh and drift.** Refresh reads each routine back. A schedule, task or agent changed on the host shows as drift, and apply puts it back. A pause isn't in the spec, so a routine paused on the host isn't drift, and apply leaves it paused.
+- **Status.** `solaria status` lists routines next to agents: host ID, schedule, agent, digest, and the next runs, which it works out from the expression. `status -o json` has the same.
 - **Managed Agents.** A Routine becomes a deployment. Its agent is the agent's host ID and the version apply bound. Its environment is the one the target gives the agent. Its vaults are the agent's. Its initial events are one user message with the task. Removing a routine from the target archives the deployment, and the host keeps its run history.
 - **OpenBot.** When an `openbot` provider exists, a Routine becomes an OpenBot routine. That's for its own ADR.
 - **ADR 0008 and ADR 0010.** Schedules that a host runs move from annotations to Routines. Annotations stay for triggers Solaria doesn't manage, such as "every pull request, after CI". Event triggers (webhooks, pull requests) and evals stay out of scope.
@@ -128,6 +128,13 @@ spec:
 - [ADR 0010](0010-promotion-policy-out-of-scope.md): promotion policy, triggers and evals out of scope.
 - [ADR 0013](0013-lock-file-pins-digests.md): the lock file.
 - [ADR 0016](0016-vault-scoped-credentials.md): the Vault kind, a host-backed kind with its own state.
+- Accepted 2026-12-02, with its implementation. What it settled:
+  - `status` doesn't contact any host, so it can't show a pause or the host's reason, as proposed. It works out the next three runs from the applied expression with `internal/cron`, which parses exactly the accepted syntax; a run the host skips still shows. Timezones are read from the IANA database built into the binary (`time/tzdata`), so `validate` answers the same on every machine.
+  - `validate` also warns about a routine no target lists, since it never runs.
+  - The state entry keeps the routine's own digest, agent and schedule next to the provider's host object, so `status` and the lock compare the routine's digest, not the provider's. Plan JSON shows the routine's digest too.
+  - A routine is updated, with the reason in the plan, when its agent is created or updated, or its Environment or one of its vaults gets a new host object (created or replaced).
+  - `solaria lock -r <routine>` updates one routine's pin, as `-a` does an agent's. A lock file without routines reads as before.
+  - On Managed Agents, refresh hashes the deployment's name, description, agent version, environment, vaults, initial events and schedule, never its status. Fields of the deployment that Solaria sets fail plan when set under `providers.managed-agents`; others, such as `budget`, are sent as they are.
 - [ADR 0020](0020-targets-and-environments.md): Targets and Environments.
 - [ADR 0023](0023-provider-native-builtin-tools.md): declarative, not normative.
 - Managed Agents deployments: `BetaDeploymentService` in `anthropic-sdk-go` v2.15.0 (create, update, pause, unpause, run, archive).

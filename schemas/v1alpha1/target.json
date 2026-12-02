@@ -329,6 +329,21 @@
       "type": "object",
       "description": "Tightens an agent's permissions in one target."
     },
+    "RoutineRef": {
+      "properties": {
+        "ref": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Name of a Routine resource."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "ref"
+      ],
+      "description": "References a Routine resource."
+    },
     "SecretsSpec": {
       "properties": {
         "source": {
@@ -423,6 +438,13 @@
         "state": {
           "$ref": "#/$defs/StateSpec",
           "description": "Where Solaria keeps this target's state: what it deployed, and the lock that stops two applies at once. When omitted, state is a local file under .solaria/state, which suits personal targets; a shared target needs state everyone who applies it can reach."
+        },
+        "routines": {
+          "items": {
+            "$ref": "#/$defs/RoutineRef"
+          },
+          "type": "array",
+          "description": "The Routines this target runs, by reference (ADR 0024). A target runs only the routines it lists, and none when this is omitted, so a team's schedule runs from the one target that lists it. Each routine's agent must be one this target receives, and the target's provider must be able to schedule runs."
         },
         "overrides": {
           "additionalProperties": {

@@ -28,6 +28,13 @@ func Render(w io.Writer, plan *Plan) error {
 	}
 	// Steps show in the order Apply takes them: Environments' host objects
 	// and vaults come before the agents, except deletes, which come after.
+	// Routines come after the agents they run, except deletes, which come
+	// first.
+	for _, rt := range plan.Routines {
+		if rt.Action == provider.Delete {
+			renderRoutine(&b, rt)
+		}
+	}
 	for _, h := range plan.Environments {
 		if h.Action != provider.NoOp && h.Action != provider.Delete {
 			renderHost(&b, h)
@@ -43,6 +50,11 @@ func Render(w io.Writer, plan *Plan) error {
 			continue
 		}
 		renderStep(&b, plan, s)
+	}
+	for _, rt := range plan.Routines {
+		if rt.Action != provider.NoOp && rt.Action != provider.Delete {
+			renderRoutine(&b, rt)
+		}
 	}
 	for _, v := range plan.Vaults {
 		if v.Action == provider.Delete {
@@ -128,6 +140,28 @@ func renderVault(b *strings.Builder, v *provider.VaultPlan) {
 		renderChanges(b, v.Changes)
 	}
 	for _, n := range v.Notes {
+		fmt.Fprintf(b, "      note: %s\n", n)
+	}
+}
+
+// renderRoutine writes the step for a routine's host object (ADR 0024).
+func renderRoutine(b *strings.Builder, r *provider.RoutinePlan) {
+	fmt.Fprintf(b, "\n  %s %s", symbols[r.Action], r.ID)
+	if r.Reason != "" {
+		fmt.Fprintf(b, " (%s)", r.Reason)
+	}
+	b.WriteString("\n")
+	switch r.Action {
+	case provider.Create:
+		d := r.Desired
+		fmt.Fprintf(b, "      runs: %s, at %q in %s\n", d.Agent, d.Cron, d.Timezone)
+		fmt.Fprintf(b, "      digest: %s\n", provider.ShortDigest(d.Digest))
+	case provider.Delete:
+		fmt.Fprintf(b, "      host: %s\n", r.Prior.Binding.HostID)
+	case provider.Update, provider.Replace:
+		renderChanges(b, r.Changes)
+	}
+	for _, n := range r.Notes {
 		fmt.Fprintf(b, "      note: %s\n", n)
 	}
 }

@@ -255,6 +255,12 @@ type TargetSpec struct {
 	// local file under .solaria/state, which suits personal targets;
 	// a shared target needs state everyone who applies it can reach.
 	State *StateSpec `json:"state,omitempty"`
+	// The Routines this target runs, by reference (ADR 0024). A target
+	// runs only the routines it lists, and none when this is omitted, so a
+	// team's schedule runs from the one target that lists it. Each
+	// routine's agent must be one this target receives, and the target's
+	// provider must be able to schedule runs.
+	Routines []RoutineRef `json:"routines,omitempty"`
 	// Changes to agents in this target only, keyed by agent name.
 	Overrides map[string]AgentOverride `json:"overrides,omitempty"`
 	// Settings for the target's provider, keyed by provider name, such
@@ -743,4 +749,69 @@ type CredentialTarget struct {
 type ServerRef struct {
 	// Name of an McpServer resource.
 	Ref string `json:"ref" jsonschema:"required,minLength=1"`
+}
+
+// RoutineRef references a Routine resource.
+type RoutineRef struct {
+	// Name of a Routine resource.
+	Ref string `json:"ref" jsonschema:"required,minLength=1"`
+}
+
+// Routine runs an agent on a schedule, in the targets that list it (ADR
+// 0024). Each run starts the agent with the routine's task. The host keeps
+// the schedule: a target whose provider can't schedule runs fails plan.
+type Routine struct {
+	// API version of this resource.
+	APIVersion string `json:"apiVersion" jsonschema:"required"`
+	// Kind of this resource.
+	Kind string `json:"kind" jsonschema:"required"`
+	// Identifies the routine.
+	Metadata ObjectMeta `json:"metadata" jsonschema:"required"`
+	// What runs, and when.
+	Spec RoutineSpec `json:"spec" jsonschema:"required"`
+}
+
+// RoutineSpec is what a routine runs, and when.
+type RoutineSpec struct {
+	// Description of the routine.
+	Description string `json:"description,omitempty"`
+	// The agent each run starts.
+	Agent AgentRef `json:"agent" jsonschema:"required"`
+	// When the routine runs.
+	Schedule Schedule `json:"schedule" jsonschema:"required"`
+	// The message that starts each run.
+	Task Task `json:"task" jsonschema:"required"`
+	// Fields passed unchanged to one provider, keyed by provider name, such
+	// as a host's policy for missed runs. Each provider documents its own.
+	// Using them makes the routine less portable, and validate reports it.
+	Providers map[string]map[string]any `json:"providers,omitempty"`
+}
+
+// AgentRef references an Agent resource.
+type AgentRef struct {
+	// Name of an Agent resource.
+	Ref string `json:"ref" jsonschema:"required,minLength=1"`
+}
+
+// Schedule is when a routine runs: a cron expression in a timezone.
+type Schedule struct {
+	// A 5-field POSIX cron expression: minute, hour, day of month, month and
+	// day of week, each a number, *, a list (1,15), a range (9-17) or a step
+	// (*/15). Day of week is 0 to 7, where 0 and 7 are Sunday. Seconds,
+	// years, L, W, #, ? and shortcuts such as @daily aren't accepted, since
+	// a host may not take them.
+	Cron string `json:"cron" jsonschema:"required,minLength=1"`
+	// The IANA timezone the expression is read in, such as
+	// America/Sao_Paulo or UTC, so the schedule means the same on every
+	// machine.
+	Timezone string `json:"timezone" jsonschema:"required,minLength=1"`
+}
+
+// Task is the message that starts each run of a routine: text, or a
+// Markdown file. Set exactly one.
+type Task struct {
+	// The message itself.
+	Text string `json:"text,omitempty" jsonschema:"minLength=1"`
+	// A Markdown file holding the message, relative to this file.
+	File string `json:"file,omitempty" jsonschema:"minLength=1"`
 }

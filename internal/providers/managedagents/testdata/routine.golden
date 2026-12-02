@@ -1,0 +1,605 @@
+### create
+--- plan
+Target ma-cloud (managed-agents/cloud)
+
+  + Environment/python
+
+  + Agent/reviewer
+      resolvedDigest: sha256:d37d70af88c3
+
+  + Routine/nightly
+      runs: Agent/reviewer, at "0 18 * * 1-5" in America/Sao_Paulo
+      digest: sha256:455cde55d81d
+      note: each run starts a session in Environment/python
+
+Plan: 3 to create, 0 to update, 0 to replace, 0 to delete or archive.
+--- apply requests
+POST /v1/environments
+  {
+    "config": {
+      "networking": {
+        "allow_mcp_servers": true,
+        "allow_package_managers": true,
+        "allowed_hosts": [
+          "pypi.org"
+        ],
+        "type": "limited"
+      },
+      "packages": {
+        "apt": [],
+        "cargo": [],
+        "gem": [],
+        "go": [],
+        "npm": [],
+        "pip": [
+          "ruff==0.9.0"
+        ],
+        "type": "packages"
+      },
+      "type": "cloud"
+    },
+    "description": "Solaria target ma-cloud, Environment python",
+    "metadata": {
+      "solaria_environment": "python",
+      "solaria_target": "ma-cloud"
+    },
+    "name": "solaria-test-ma-cloud"
+  }
+POST /v1/skills
+  field display_name: solaria-test-triage
+  file files[] triage/SKILL.md (text/plain):
+    | ---
+    | name: triage
+    | description: Sort review findings by severity.
+    | ---
+    | 
+    | Sort findings: blocking, then important, then nits.
+POST /v1/agents
+  {
+    "description": "Reviews pull requests.",
+    "mcp_servers": [
+      {
+        "name": "docs",
+        "type": "url",
+        "url": "https://docs.example.com/mcp"
+      }
+    ],
+    "metadata": {
+      "solaria_environment": "python",
+      "solaria_logical_id": "Agent/reviewer",
+      "solaria_resolved_digest": "sha256:d37d70af88c3f157c5a55958f3ab74a7b35902576f851df8cd55e0aadc18f618",
+      "solaria_spec_digest": "sha256:d37d70af88c3f157c5a55958f3ab74a7b35902576f851df8cd55e0aadc18f618",
+      "solaria_target": "ma-cloud"
+    },
+    "model": {
+      "effort": "high",
+      "id": "claude-sonnet-5-5"
+    },
+    "name": "solaria-test-reviewer",
+    "skills": [
+      {
+        "skill_id": "skill_02",
+        "type": "custom",
+        "version": "skillver_03"
+      }
+    ],
+    "system": "You review pull requests for correctness.",
+    "tools": [
+      {
+        "configs": [
+          {
+            "enabled": true,
+            "name": "bash",
+            "permission_policy": {
+              "type": "always_ask"
+            }
+          },
+          {
+            "enabled": true,
+            "name": "grep",
+            "permission_policy": {
+              "type": "always_allow"
+            }
+          },
+          {
+            "enabled": true,
+            "name": "read",
+            "permission_policy": {
+              "type": "always_allow"
+            }
+          },
+          {
+            "enabled": true,
+            "name": "web_fetch",
+            "permission_policy": {
+              "type": "always_allow"
+            }
+          }
+        ],
+        "default_config": {
+          "enabled": false
+        },
+        "type": "agent_toolset_20260401"
+      },
+      {
+        "configs": [
+          {
+            "enabled": true,
+            "name": "search",
+            "permission_policy": {
+              "type": "always_allow"
+            }
+          }
+        ],
+        "default_config": {
+          "enabled": false,
+          "permission_policy": {
+            "type": "always_allow"
+          }
+        },
+        "mcp_server_name": "docs",
+        "type": "mcp_toolset"
+      }
+    ]
+  }
+POST /v1/deployments
+  {
+    "agent": {
+      "id": "agent_04",
+      "type": "agent",
+      "version": 1
+    },
+    "budget": {
+      "max_list_cost": {
+        "amount": "5.00",
+        "currency": "USD"
+      },
+      "type": "limit"
+    },
+    "description": "Reviews what merged today.",
+    "environment_id": "env_01",
+    "initial_events": [
+      {
+        "content": [
+          {
+            "text": "Review the pull requests merged today.\n",
+            "type": "text"
+          }
+        ],
+        "type": "user.message"
+      }
+    ],
+    "metadata": {
+      "solaria_logical_id": "Routine/nightly",
+      "solaria_target": "ma-cloud"
+    },
+    "name": "solaria-test-ma-cloud/nightly",
+    "schedule": {
+      "expression": "0 18 * * 1-5",
+      "timezone": "America/Sao_Paulo",
+      "type": "cron"
+    },
+    "vault_ids": []
+  }
+
+### unchanged
+--- plan
+Target ma-cloud (managed-agents/cloud)
+
+No changes. The target matches the configuration.
+--- refresh requests
+GET /v1/agents/agent_04
+GET /v1/environments/env_01
+GET /v1/deployments/depl_05
+--- apply requests
+
+### change the schedule
+--- plan
+Target ma-cloud (managed-agents/cloud)
+
+  ~ Routine/nightly
+      ~ cron: "0 18 * * 1-5" -> "30 17 * * 1-5"
+
+Plan: 0 to create, 1 to update, 0 to replace, 0 to delete or archive.
+--- refresh requests
+GET /v1/agents/agent_04
+GET /v1/environments/env_01
+GET /v1/deployments/depl_05
+--- apply requests
+POST /v1/deployments/depl_05
+  {
+    "agent": {
+      "id": "agent_04",
+      "type": "agent",
+      "version": 1
+    },
+    "budget": {
+      "max_list_cost": {
+        "amount": "5.00",
+        "currency": "USD"
+      },
+      "type": "limit"
+    },
+    "description": "Reviews what merged today.",
+    "environment_id": "env_01",
+    "initial_events": [
+      {
+        "content": [
+          {
+            "text": "Review the pull requests merged today.\n",
+            "type": "text"
+          }
+        ],
+        "type": "user.message"
+      }
+    ],
+    "metadata": {
+      "solaria_logical_id": "Routine/nightly",
+      "solaria_target": "ma-cloud"
+    },
+    "name": "solaria-test-ma-cloud/nightly",
+    "schedule": {
+      "expression": "30 17 * * 1-5",
+      "timezone": "America/Sao_Paulo",
+      "type": "cron"
+    },
+    "vault_ids": []
+  }
+
+### change the agent
+--- plan
+Target ma-cloud (managed-agents/cloud)
+
+  ~ Agent/reviewer
+      ~ instructions[0]: text changed (1 line -> 1 line)
+      resolvedDigest: sha256:d37d70af88c3 -> sha256:7f53c641576b
+      note: creates a new agent version; sessions pinned to an earlier one keep it
+
+  ~ Routine/nightly (runs Agent/reviewer's new version)
+
+Plan: 0 to create, 2 to update, 0 to replace, 0 to delete or archive.
+--- refresh requests
+GET /v1/agents/agent_04
+GET /v1/environments/env_01
+GET /v1/deployments/depl_05
+--- apply requests
+POST /v1/agents/agent_04
+  {
+    "description": "Reviews pull requests.",
+    "mcp_servers": [
+      {
+        "name": "docs",
+        "type": "url",
+        "url": "https://docs.example.com/mcp"
+      }
+    ],
+    "metadata": {
+      "solaria_environment": "python",
+      "solaria_logical_id": "Agent/reviewer",
+      "solaria_resolved_digest": "sha256:7f53c641576b3828ee1c8c2fe2319091020e34db90530338b36e834eff1c62ae",
+      "solaria_spec_digest": "sha256:7f53c641576b3828ee1c8c2fe2319091020e34db90530338b36e834eff1c62ae",
+      "solaria_target": "ma-cloud"
+    },
+    "model": {
+      "effort": "high",
+      "id": "claude-sonnet-5-5"
+    },
+    "name": "solaria-test-reviewer",
+    "skills": [
+      {
+        "skill_id": "skill_02",
+        "type": "custom",
+        "version": "skillver_03"
+      }
+    ],
+    "system": "Review pull requests, and say why.",
+    "tools": [
+      {
+        "configs": [
+          {
+            "enabled": true,
+            "name": "bash",
+            "permission_policy": {
+              "type": "always_ask"
+            }
+          },
+          {
+            "enabled": true,
+            "name": "grep",
+            "permission_policy": {
+              "type": "always_allow"
+            }
+          },
+          {
+            "enabled": true,
+            "name": "read",
+            "permission_policy": {
+              "type": "always_allow"
+            }
+          },
+          {
+            "enabled": true,
+            "name": "web_fetch",
+            "permission_policy": {
+              "type": "always_allow"
+            }
+          }
+        ],
+        "default_config": {
+          "enabled": false
+        },
+        "type": "agent_toolset_20260401"
+      },
+      {
+        "configs": [
+          {
+            "enabled": true,
+            "name": "search",
+            "permission_policy": {
+              "type": "always_allow"
+            }
+          }
+        ],
+        "default_config": {
+          "enabled": false,
+          "permission_policy": {
+            "type": "always_allow"
+          }
+        },
+        "mcp_server_name": "docs",
+        "type": "mcp_toolset"
+      }
+    ],
+    "version": 1
+  }
+POST /v1/deployments/depl_05
+  {
+    "agent": {
+      "id": "agent_04",
+      "type": "agent",
+      "version": 2
+    },
+    "budget": {
+      "max_list_cost": {
+        "amount": "5.00",
+        "currency": "USD"
+      },
+      "type": "limit"
+    },
+    "description": "Reviews what merged today.",
+    "environment_id": "env_01",
+    "initial_events": [
+      {
+        "content": [
+          {
+            "text": "Review the pull requests merged today.\n",
+            "type": "text"
+          }
+        ],
+        "type": "user.message"
+      }
+    ],
+    "metadata": {
+      "solaria_logical_id": "Routine/nightly",
+      "solaria_target": "ma-cloud"
+    },
+    "name": "solaria-test-ma-cloud/nightly",
+    "schedule": {
+      "expression": "30 17 * * 1-5",
+      "timezone": "America/Sao_Paulo",
+      "type": "cron"
+    },
+    "vault_ids": []
+  }
+
+### changed outside Solaria
+--- plan
+Target ma-cloud (managed-agents/cloud)
+
+  ~ Routine/nightly (changed outside Solaria since the last apply)
+
+Plan: 0 to create, 1 to update, 0 to replace, 0 to delete or archive.
+--- refresh requests
+GET /v1/agents/agent_04
+GET /v1/environments/env_01
+GET /v1/deployments/depl_05
+--- apply requests
+POST /v1/deployments/depl_05
+  {
+    "agent": {
+      "id": "agent_04",
+      "type": "agent",
+      "version": 2
+    },
+    "budget": {
+      "max_list_cost": {
+        "amount": "5.00",
+        "currency": "USD"
+      },
+      "type": "limit"
+    },
+    "description": "Reviews what merged today.",
+    "environment_id": "env_01",
+    "initial_events": [
+      {
+        "content": [
+          {
+            "text": "Review the pull requests merged today.\n",
+            "type": "text"
+          }
+        ],
+        "type": "user.message"
+      }
+    ],
+    "metadata": {
+      "solaria_logical_id": "Routine/nightly",
+      "solaria_target": "ma-cloud"
+    },
+    "name": "solaria-test-ma-cloud/nightly",
+    "schedule": {
+      "expression": "30 17 * * 1-5",
+      "timezone": "America/Sao_Paulo",
+      "type": "cron"
+    },
+    "vault_ids": []
+  }
+
+### paused on the host
+--- plan
+Target ma-cloud (managed-agents/cloud)
+
+No changes. The target matches the configuration.
+--- refresh requests
+GET /v1/agents/agent_04
+GET /v1/environments/env_01
+GET /v1/deployments/depl_05
+--- apply requests
+
+### archived outside Solaria
+--- plan
+Target ma-cloud (managed-agents/cloud)
+
+  + Routine/nightly (deleted outside Solaria; it will be created again)
+      runs: Agent/reviewer, at "30 17 * * 1-5" in America/Sao_Paulo
+      digest: sha256:fa6bd693fac1
+      note: each run starts a session in Environment/python
+
+Plan: 1 to create, 0 to update, 0 to replace, 0 to delete or archive.
+--- refresh requests
+GET /v1/agents/agent_04
+GET /v1/environments/env_01
+GET /v1/deployments/depl_05
+--- apply requests
+POST /v1/deployments
+  {
+    "agent": {
+      "id": "agent_04",
+      "type": "agent",
+      "version": 2
+    },
+    "budget": {
+      "max_list_cost": {
+        "amount": "5.00",
+        "currency": "USD"
+      },
+      "type": "limit"
+    },
+    "description": "Reviews what merged today.",
+    "environment_id": "env_01",
+    "initial_events": [
+      {
+        "content": [
+          {
+            "text": "Review the pull requests merged today.\n",
+            "type": "text"
+          }
+        ],
+        "type": "user.message"
+      }
+    ],
+    "metadata": {
+      "solaria_logical_id": "Routine/nightly",
+      "solaria_target": "ma-cloud"
+    },
+    "name": "solaria-test-ma-cloud/nightly",
+    "schedule": {
+      "expression": "30 17 * * 1-5",
+      "timezone": "America/Sao_Paulo",
+      "type": "cron"
+    },
+    "vault_ids": []
+  }
+
+### no longer listed
+--- plan
+Target ma-cloud (managed-agents/cloud)
+
+  - Routine/nightly (this target no longer lists it)
+      host: depl_06
+
+Plan: 0 to create, 0 to update, 0 to replace, 1 to delete or archive.
+--- refresh requests
+GET /v1/agents/agent_04
+GET /v1/environments/env_01
+--- apply requests
+POST /v1/deployments/depl_06/archive
+
+### listed again
+--- plan
+Target ma-cloud (managed-agents/cloud)
+
+  + Routine/nightly
+      runs: Agent/reviewer, at "30 17 * * 1-5" in America/Sao_Paulo
+      digest: sha256:fa6bd693fac1
+      note: each run starts a session in Environment/python
+
+Plan: 1 to create, 0 to update, 0 to replace, 0 to delete or archive.
+--- refresh requests
+GET /v1/agents/agent_04
+GET /v1/environments/env_01
+--- apply requests
+POST /v1/deployments
+  {
+    "agent": {
+      "id": "agent_04",
+      "type": "agent",
+      "version": 2
+    },
+    "budget": {
+      "max_list_cost": {
+        "amount": "5.00",
+        "currency": "USD"
+      },
+      "type": "limit"
+    },
+    "description": "Reviews what merged today.",
+    "environment_id": "env_01",
+    "initial_events": [
+      {
+        "content": [
+          {
+            "text": "Review the pull requests merged today.\n",
+            "type": "text"
+          }
+        ],
+        "type": "user.message"
+      }
+    ],
+    "metadata": {
+      "solaria_logical_id": "Routine/nightly",
+      "solaria_target": "ma-cloud"
+    },
+    "name": "solaria-test-ma-cloud/nightly",
+    "schedule": {
+      "expression": "30 17 * * 1-5",
+      "timezone": "America/Sao_Paulo",
+      "type": "cron"
+    },
+    "vault_ids": []
+  }
+
+### destroy
+--- plan
+Target ma-cloud (managed-agents/cloud)
+
+  - Routine/nightly
+      host: depl_07
+
+  -/archive Agent/reviewer
+      host: agent_04 version 2
+
+  - Environment/python
+      host: env_01
+
+Plan: 0 to create, 0 to update, 0 to replace, 3 to delete or archive.
+--- refresh requests
+GET /v1/agents/agent_04
+GET /v1/environments/env_01
+--- apply requests
+POST /v1/deployments/depl_07/archive
+POST /v1/agents/agent_04/archive
+GET /v1/skills/skill_02/versions
+DELETE /v1/skills/skill_02/versions/skillver_03
+DELETE /v1/skills/skill_02
+DELETE /v1/environments/env_01
+

@@ -22,6 +22,7 @@ const (
 	KindEnvironment = "Environment"
 	KindMcpServer   = "McpServer"
 	KindVault       = "Vault"
+	KindRoutine     = "Routine"
 )
 
 // DefaultEnvironment names the built-in sandbox a target's agents get when
@@ -29,4 +30,4 @@ const (
 const DefaultEnvironment = "default"
 
 // Kinds lists every kind in this API version, in documentation order.
-var Kinds = []string{KindAgent, KindTarget, KindEnvironment, KindMcpServer, KindVault}
+var Kinds = []string{KindAgent, KindTarget, KindEnvironment, KindMcpServer, KindVault, KindRoutine}

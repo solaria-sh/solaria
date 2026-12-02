@@ -34,7 +34,8 @@ type Resource struct {
 	// forward slashes on every OS.
 	File string
 	// Object is a *v1alpha1.Agent, *v1alpha1.Target,
-	// *v1alpha1.Environment, *v1alpha1.McpServer or *v1alpha1.Vault.
+	// *v1alpha1.Environment, *v1alpha1.McpServer, *v1alpha1.Vault or
+	// *v1alpha1.Routine.
 	Object any
 
 	node *yaml.Node
@@ -57,6 +58,9 @@ func (r *Resource) McpServer() *v1alpha1.McpServer { m, _ := r.Object.(*v1alpha1
 
 // Vault returns the resource as a Vault, or nil.
 func (r *Resource) Vault() *v1alpha1.Vault { v, _ := r.Object.(*v1alpha1.Vault); return v }
+
+// Routine returns the resource as a Routine, or nil.
+func (r *Resource) Routine() *v1alpha1.Routine { o, _ := r.Object.(*v1alpha1.Routine); return o }
 
 // ID is the resource's logical ID, such as Agent/triage.
 func (r *Resource) ID() string { return r.Kind + "/" + r.Name }
@@ -398,6 +402,8 @@ func newObject(kind string) any {
 		return &v1alpha1.Environment{}
 	case v1alpha1.KindVault:
 		return &v1alpha1.Vault{}
+	case v1alpha1.KindRoutine:
+		return &v1alpha1.Routine{}
 	default:
 		return &v1alpha1.McpServer{}
 	}
