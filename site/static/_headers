@@ -24,6 +24,14 @@
   Access-Control-Allow-Origin: *
   Cache-Control: public, max-age=300
 
+# Solaria's OAuth client ID metadata document (ADR 0025): its URL is the
+# client ID that solaria mcp login presents, so it must never move.
+# Authorization servers fetch it, so allow any origin.
+/oauth/client.json
+  Content-Type: application/json; charset=utf-8
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=300
+
 # Keep the pages.dev copies and branch previews out of search results, so
 # only solaria.sh is indexed.
 https://:project.pages.dev/*

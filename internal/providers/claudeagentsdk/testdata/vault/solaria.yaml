@@ -1,6 +1,7 @@
-# A Vault grants the reviewer two credentials: the git host's token for its
-# MCP server, and a CLI token the run sees as GH_TOKEN. Nothing else from
-# the secret source reaches the container.
+# A Vault grants the reviewer three credentials: the git host's token for its
+# MCP server, a CLI token the run sees as GH_TOKEN, and the target's MCP
+# OAuth sign-in to the tracker (ADR 0025). Nothing else from the secret
+# source reaches the run.
 apiVersion: solaria.sh/v1alpha1
 kind: Agent
 metadata: {name: reviewer}
@@ -9,7 +10,7 @@ spec:
   model: {preferred: anthropic:claude-sonnet-5-5}
   tools:
     builtin: {claude-agent-sdk: [Read, Bash]}
-    mcp: [{ref: git-host}]
+    mcp: [{ref: git-host}, {ref: tracker}]
   vaults: [{ref: git-host}]
 ---
 apiVersion: solaria.sh/v1alpha1
@@ -23,6 +24,9 @@ spec:
     - name: gh-cli
       secretRef: GITHUB_PAT
       for: {env: GH_TOKEN}
+    - name: tracker
+      oauth: {}
+      for: {mcpServer: {ref: tracker}}
 ---
 apiVersion: solaria.sh/v1alpha1
 kind: McpServer
@@ -39,3 +43,19 @@ metadata: {name: ci-docker}
 spec:
   provider: claude-agent-sdk
   placement: docker
+---
+apiVersion: solaria.sh/v1alpha1
+kind: McpServer
+metadata: {name: tracker}
+spec:
+  remotes:
+    - type: streamable-http
+      url: https://mcp.tracker.example/mcp
+      oauth: {}
+---
+apiVersion: solaria.sh/v1alpha1
+kind: Target
+metadata: {name: ci}
+spec:
+  provider: claude-agent-sdk
+  placement: process

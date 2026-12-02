@@ -147,6 +147,7 @@ When the agent has `output.schema`, `structured_output` holds the answer: a JSON
 | `limits.maxBudgetUsd` | `maxBudgetUsd` (`max_budget_usd` in Python), the SDK's cost estimate |
 | `output.schema` | `outputFormat` (`output_format` in Python) of type `json_schema` |
 | `secretRef` | A reference in `options.json`; the launcher reads the value from the secret source when the run starts |
+| A remote's `oauth` | `Authorization: Bearer` from `SOLARIA_MCP_OAUTH_<SERVER>`, which the launcher reads from the caller's environment even with a dotenv secret source; a missing one fails the run before it starts. The recorded `run` command sets it with `solaria mcp token` ([Signing in to MCP servers](../concepts.md#signing-in-to-mcp-servers)). On `docker`, `docker run` passes it with `--env`. |
 | `telemetry` | Claude Code's OpenTelemetry variables: metrics and logs over OTLP, with the agent's identity and `resourceAttributes` in `OTEL_RESOURCE_ATTRIBUTES` |
 
 Every run also gets the agent's identity in `SOLARIA_LOGICAL_ID`, `SOLARIA_TARGET`, `SOLARIA_SPEC_DIGEST` and `SOLARIA_RESOLVED_DIGEST` ([Identity](../concepts.md#identity)).

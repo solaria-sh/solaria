@@ -20,6 +20,7 @@ import (
 	"github.com/solaria-sh/solaria/internal/digest"
 	"github.com/solaria-sh/solaria/internal/provider"
 	"github.com/solaria-sh/solaria/internal/secrets"
+	"github.com/solaria-sh/solaria/internal/signin"
 	"github.com/solaria-sh/solaria/internal/state"
 )
 
@@ -31,6 +32,7 @@ const outCredentialPrefix = "credential."
 const (
 	credStaticBearer = "static_bearer"
 	credEnvVar       = "environment_variable"
+	credMCPOAuth     = "mcp_oauth"
 )
 
 // hostCredential is how a Vault credential is stored on the host: a bearer
@@ -41,7 +43,9 @@ type hostCredential struct {
 	Type         string `json:"type"`
 	MCPServerURL string `json:"mcpServerUrl,omitempty"`
 	Variable     string `json:"variable,omitempty"`
-	SecretRef    string `json:"secretRef"`
+	// SecretRef is empty for an MCP OAuth sign-in, whose tokens come from
+	// solaria mcp login (ADR 0025).
+	SecretRef string `json:"secretRef"`
 }
 
 // sameTarget reports whether two credentials differ only in their secret.
@@ -72,6 +76,12 @@ func hostCredentials(v *provider.Vault, where string) (map[string]hostCredential
 			continue // the worker runs the server, with the secret
 		}
 		url, r := remote(*c.Server)
+		if c.OAuth {
+			if r != nil && r.OAuth != nil { // validate reports the rest
+				out[c.Name] = hostCredential{Type: credMCPOAuth, MCPServerURL: url}
+			}
+			continue
+		}
 		if r == nil {
 			diags = append(diags, diag.Warnf("", diag.Pos{}, "%s: credential %q is for McpServer %q, which has no remote, and Managed Agents runs no MCP packages; it isn't stored", where, c.Name, c.MCPServer))
 			continue
@@ -128,8 +138,21 @@ func (p *Provider) PlanVault(_ context.Context, v *provider.Vault, prior *state.
 	}
 	pl := provider.DefaultVaultPlan(v, dg, cfg, prior)
 	if pl.Action == provider.Create {
-		names := slices.Sorted(maps.Keys(creds))
-		pl.Notes = append(pl.Notes, fmt.Sprintf("stores %s from %s", plural(len(names), "credential"), secrets.For(v.Env.Spec.Secrets, v.Env.Dir).Describe))
+		var fromSecrets int
+		var signIns []string
+		for _, name := range slices.Sorted(maps.Keys(creds)) {
+			if creds[name].Type == credMCPOAuth {
+				signIns = append(signIns, creds[name].MCPServerURL)
+			} else {
+				fromSecrets++
+			}
+		}
+		if fromSecrets > 0 {
+			pl.Notes = append(pl.Notes, fmt.Sprintf("stores %s from %s", plural(fromSecrets, "credential"), secrets.For(v.Env.Spec.Secrets, v.Env.Dir).Describe))
+		}
+		for _, u := range signIns {
+			pl.Notes = append(pl.Notes, fmt.Sprintf("stores Target %q's sign-in to %s, which the host refreshes; the keychain then forgets it", v.Env.Target, u))
+		}
 	}
 	pl.Notes = append(pl.Notes, "sessions of "+strings.Join(v.Agents, ", ")+" attach it when they start")
 	return pl, nil
@@ -163,25 +186,18 @@ func (p *Provider) ApplyVault(ctx context.Context, pl *provider.VaultPlan) (*pro
 		priorOut = pl.Prior.Binding.Outputs
 	}
 
-	// What to send: a new credential, one whose target changed, one whose
-	// secret changed, or every one when rotating.
-	type change struct {
-		create, send bool
-	}
-	changes := map[string]change{}
-	for name, c := range desired {
-		old, had := prior[name]
-		switch {
-		case !had || !old.sameTarget(c) || priorOut[outCredentialPrefix+name+".id"] == "":
-			changes[name] = change{create: true, send: true}
-		case old.SecretRef != c.SecretRef || pl.Rotate:
-			changes[name] = change{send: true}
-		}
+	changes := vaultChanges(desired, prior, priorOut, pl.Rotate)
+	grants, err := p.grants(ctx, v.Env.Target, desired, changes)
+	if err != nil {
+		return nil, err
 	}
 	src := secrets.For(v.Env.Spec.Secrets, v.Env.Dir)
 	values := map[string]string{}
 	var missing []string
 	for _, name := range slices.Sorted(maps.Keys(changes)) {
+		if desired[name].Type == credMCPOAuth {
+			continue
+		}
 		ref := desired[name].SecretRef
 		val, ok, err := src.Lookup(ref)
 		if err != nil {
@@ -241,10 +257,14 @@ func (p *Provider) ApplyVault(ctx context.Context, pl *provider.VaultPlan) (*pro
 		c, ch := desired[name], changes[name]
 		if ch.create {
 			p.logf("Adding credential %s to vault %s\n", name, vaultID)
+			auth := newAuth(c, values[name])
+			if c.Type == credMCPOAuth {
+				auth = oauthAuth(c, grants[name])
+			}
 			cred, err := p.client.Beta.Vaults.Credentials.New(ctx, vaultID, anthropic.BetaVaultCredentialNewParams{
 				DisplayName: param.NewOpt(name),
 				Metadata:    map[string]string{metaLogicalID: v.ID(), "solaria_credential": name},
-				Auth:        newAuth(c, values[name]),
+				Auth:        auth,
 			})
 			if err != nil {
 				return applied(), fmt.Errorf("credential %s: %w", name, err)
@@ -263,6 +283,14 @@ func (p *Provider) ApplyVault(ctx context.Context, pl *provider.VaultPlan) (*pro
 		}
 	}
 
+	// The host holds each grant it was sent now; a second holder would
+	// spend its rotating refresh token (ADR 0025).
+	for _, name := range slices.Sorted(maps.Keys(grants)) {
+		if err := p.signIns.Delete(v.Env.Target, desired[name].MCPServerURL); err != nil {
+			p.logf("warning: couldn't remove the sign-in for %s from the keychain after handing it to the vault: %v\n", desired[name].MCPServerURL, err)
+		}
+	}
+
 	hash, err := p.vaultHash(ctx, vaultID)
 	if err != nil {
 		return applied(), err
@@ -270,6 +298,151 @@ func (p *Provider) ApplyVault(ctx context.Context, pl *provider.VaultPlan) (*pro
 	a := applied()
 	a.RemoteHash = hash
 	return a, nil
+}
+
+// change is what apply does to one credential: create it, or send its
+// value again.
+type change struct {
+	create, send bool
+}
+
+// vaultChanges says which credentials apply sends: a new credential, one
+// whose target changed, one whose secret changed, or every one when
+// rotating. A sign-in is always created anew, since the host can't change
+// its client ID, which a new sign-in may bring.
+func vaultChanges(desired, prior map[string]hostCredential, priorOut map[string]string, rotate bool) map[string]change {
+	changes := map[string]change{}
+	for name, c := range desired {
+		old, had := prior[name]
+		switch {
+		case !had || !old.sameTarget(c) || priorOut[outCredentialPrefix+name+".id"] == "":
+			changes[name] = change{create: true, send: true}
+		case c.Type == credMCPOAuth && rotate:
+			changes[name] = change{create: true, send: true}
+		case old.SecretRef != c.SecretRef || rotate:
+			changes[name] = change{send: true}
+		}
+	}
+	return changes
+}
+
+// grants reads the sign-ins apply sends, refreshing an access token that
+// is about to expire, since the host takes only one that's still valid.
+func (p *Provider) grants(ctx context.Context, target string, desired map[string]hostCredential, changes map[string]change) (map[string]*signin.Grant, error) {
+	out := map[string]*signin.Grant{}
+	tokens := &signin.Tokens{}
+	for _, name := range slices.Sorted(maps.Keys(changes)) {
+		c := desired[name]
+		if c.Type != credMCPOAuth {
+			continue
+		}
+		g, err := p.grant(target, c.MCPServerURL)
+		if err != nil {
+			return nil, fmt.Errorf("credential %s: %w", name, err)
+		}
+		if !tokens.Fresh(g) {
+			if err := tokens.Refresh(ctx, g); err != nil {
+				return nil, fmt.Errorf("credential %s: %w", name, err)
+			}
+		}
+		out[name] = g
+	}
+	return out, nil
+}
+
+// grant reads one sign-in, or says how to sign in.
+func (p *Provider) grant(target, url string) (*signin.Grant, error) {
+	var g *signin.Grant
+	if p.signIns != nil {
+		var err error
+		if g, err = p.signIns.Get(target, url); err != nil {
+			return nil, err
+		}
+	}
+	if g == nil {
+		return nil, &signin.NotSignedInError{Target: target, URL: url}
+	}
+	return g, nil
+}
+
+// CheckVault fails a vault step that must send a sign-in the keychain
+// doesn't have, before anything is applied.
+func (p *Provider) CheckVault(_ context.Context, pl *provider.VaultPlan) []diag.Diagnostic {
+	v := pl.Desired
+	desired, _ := hostCredentials(v, vaultWhere(v))
+	var prior map[string]hostCredential
+	priorOut := map[string]string{}
+	if pl.Action == provider.Update && pl.Prior != nil {
+		prior, _ = priorCredentials(pl.Prior)
+		priorOut = pl.Prior.Binding.Outputs
+	}
+	var diags diag.List
+	changes := vaultChanges(desired, prior, priorOut, pl.Rotate)
+	for _, name := range slices.Sorted(maps.Keys(changes)) {
+		c := desired[name]
+		if c.Type != credMCPOAuth {
+			continue
+		}
+		if _, err := p.grant(v.Env.Target, c.MCPServerURL); err != nil {
+			server := ""
+			for _, vc := range v.Credentials {
+				if vc.Name == name {
+					server = vc.MCPServer
+				}
+			}
+			diags = append(diags, diag.Errorf("", diag.Pos{}, "%s: credential %q sends Target %q's MCP OAuth sign-in to %s: %v; run solaria mcp login %s -t %s",
+				vaultWhere(v), name, v.Env.Target, c.MCPServerURL, err, server, v.Env.Target))
+		}
+	}
+	return diags
+}
+
+// CheckSignIns asks the host to probe each MCP OAuth credential of the
+// vault, which may refresh its access token.
+func (p *Provider) CheckSignIns(ctx context.Context, e *state.VaultEntry) (map[string]string, error) {
+	creds, err := priorCredentials(e)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]string{}
+	for _, name := range slices.Sorted(maps.Keys(creds)) {
+		c := creds[name]
+		id := e.Binding.Outputs[outCredentialPrefix+name+".id"]
+		if c.Type != credMCPOAuth || id == "" {
+			continue
+		}
+		res, err := p.client.Beta.Vaults.Credentials.MCPOAuthValidate(ctx, id, anthropic.BetaVaultCredentialMCPOAuthValidateParams{VaultID: e.Binding.HostID})
+		if err != nil {
+			return nil, fmt.Errorf("validate credential %s in vault %s: %w", name, e.Binding.HostID, err)
+		}
+		out[c.MCPServerURL] = string(res.Status)
+	}
+	return out, nil
+}
+
+// oauthAuth is an MCP OAuth credential: the access token and what the
+// host needs to refresh it on its own.
+func oauthAuth(c hostCredential, g *signin.Grant) anthropic.BetaVaultCredentialNewParamsAuthUnion {
+	params := &anthropic.BetaManagedAgentsMCPOAuthCreateParams{
+		AccessToken:  g.AccessToken,
+		MCPServerURL: c.MCPServerURL,
+	}
+	if !g.ExpiresAt.IsZero() {
+		params.ExpiresAt = param.NewOpt(g.ExpiresAt)
+	}
+	if g.RefreshToken != "" {
+		params.Refresh = anthropic.BetaManagedAgentsMCPOAuthRefreshParams{
+			ClientID:          g.ClientID,
+			RefreshToken:      g.RefreshToken,
+			TokenEndpoint:     g.TokenEndpoint,
+			TokenEndpointAuth: anthropic.BetaManagedAgentsMCPOAuthRefreshParamsTokenEndpointAuthUnion{OfNone: &anthropic.BetaManagedAgentsTokenEndpointAuthNoneParam{}},
+			Resource:          param.NewOpt(g.Resource),
+		}
+		if len(g.Scopes) > 0 {
+			params.Refresh.Scope = param.NewOpt(strings.Join(g.Scopes, " "))
+		}
+	}
+	return anthropic.BetaVaultCredentialNewParamsAuthUnion{OfMCPOAuth: params}
 }
 
 func newAuth(c hostCredential, value string) anthropic.BetaVaultCredentialNewParamsAuthUnion {

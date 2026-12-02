@@ -39,3 +39,6 @@ The same rules are in the [JSON Schema](../../schemas/v1alpha1/), which `solaria
 | `spec.remotes[].headers[].name` | string | yes | Name of the header or variable. |
 | `spec.remotes[].headers[].value` | string |  | Value, when it isn't secret. |
 | `spec.remotes[].headers[].secretRef` | string |  | Name of a secret in the target's secret source, in UPPER_SNAKE_CASE. Its value is never stored by Solaria. Matches `^[A-Z_][A-Z0-9_]*$`. |
+| `spec.remotes[].oauth` | object |  | OAuth says the server signs users in with MCP OAuth. Each target signs in with solaria mcp login, and a Vault credential with oauth grants the sign-in to agents; no token goes in the configuration (ADR 0025). The remote can't also send an Authorization header. |
+| `spec.remotes[].oauth.scopes` | list of strings |  | Scopes to ask for. Empty means those the server's metadata advertises. |
+| `spec.remotes[].oauth.clientId` | string |  | Client ID registered with the server's authorization server. Empty means Solaria's client ID metadata document, where the authorization server accepts one, or else dynamic client registration. |

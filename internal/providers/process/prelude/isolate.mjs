@@ -161,6 +161,12 @@ export function isolate(spec, { cacheDir }) {
   if (unset.length > 0) throw new Error(`secrets not set in ${where}: ${unset.join(", ")}`);
   for (const n of spec.secrets) env[n] = lookup(values, n);
   for (const [v, n] of Object.entries(renamed)) env[v] = lookup(values, n);
+  const tokens = spec.tokens ?? [];
+  const unsetTokens = tokens.filter((n) => !lookup(caller, n));
+  if (unsetTokens.length > 0) {
+    throw new Error(`MCP sign-in tokens not set: ${unsetTokens.join(", ")}; set each with solaria mcp token, as solaria status shows (ADR 0025)`);
+  }
+  for (const n of tokens) env[n] = lookup(caller, n);
 
   Object.assign(env, spec.set);
 

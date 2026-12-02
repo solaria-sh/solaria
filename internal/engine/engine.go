@@ -22,6 +22,7 @@ import (
 	"github.com/solaria-sh/solaria/internal/lockfile"
 	"github.com/solaria-sh/solaria/internal/provider"
 	"github.com/solaria-sh/solaria/internal/resolve"
+	"github.com/solaria-sh/solaria/internal/signin"
 	"github.com/solaria-sh/solaria/internal/state"
 )
 
@@ -44,6 +45,9 @@ type Engine struct {
 	// none are pinned. LockFilePath names it in diagnostics.
 	LockFile     *lockfile.File
 	LockFilePath string
+	// SignIns keeps targets' MCP OAuth sign-ins, which providers that hand
+	// them to their host read (ADR 0025). Nil means none are kept.
+	SignIns signin.Store
 }
 
 // PlanOptions change what a plan does.
@@ -334,6 +338,9 @@ func (e *Engine) Plan(ctx context.Context, env string, opts PlanOptions) (*Plan,
 	if err := e.planVaults(ctx, plan, prov, vaults, opts); err != nil {
 		return nil, err
 	}
+	if diags := e.checkVaults(ctx, plan, prov); len(diags) > 0 {
+		return nil, &FailedError{Diagnostics: diags}
+	}
 	if err := e.planRoutines(ctx, plan, prov, routines, opts); err != nil {
 		return nil, err
 	}
@@ -441,6 +448,31 @@ func (e *Engine) planVaults(ctx context.Context, plan *Plan, prov provider.Provi
 	}
 	slices.SortFunc(plan.Vaults, func(a, b *provider.VaultPlan) int { return cmp.Compare(a.ID, b.ID) })
 	return nil
+}
+
+// checkVaults asks the provider to check each vault step as it will be
+// applied, rotation included, such as that every MCP OAuth sign-in apply
+// must send is there (ADR 0025).
+func (e *Engine) checkVaults(ctx context.Context, plan *Plan, prov provider.Provider) diag.List {
+	vc, ok := prov.(provider.VaultChecker)
+	if !ok {
+		return nil
+	}
+	var diags diag.List
+	for _, step := range plan.Vaults {
+		if step.Desired == nil || step.Action == provider.NoOp {
+			continue
+		}
+		for _, d := range vc.CheckVault(ctx, step) {
+			if d.File == "" {
+				if r := e.Set.Lookup(v1alpha1.KindVault, step.Desired.Name); r != nil {
+					d.File, d.Pos = r.File, r.Pos("metadata", "name")
+				}
+			}
+			diags = append(diags, d)
+		}
+	}
+	return diags
 }
 
 // desiredEnvironments groups a target's agents by the Environment it
@@ -859,7 +891,7 @@ func (e *Engine) provider(plan *Plan, name string) (provider.Provider, error) {
 	if p, ok := plan.providers[name]; ok {
 		return p, nil
 	}
-	p, err := e.NewProvider(name, provider.Options{Target: plan.Target, WorkDir: e.WorkDir, Log: e.Log})
+	p, err := e.NewProvider(name, provider.Options{Target: plan.Target, WorkDir: e.WorkDir, Log: e.Log, SignIns: e.SignIns})
 	if err != nil {
 		return nil, err
 	}

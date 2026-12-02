@@ -249,7 +249,7 @@ func (p *Provider) Apply(ctx context.Context, pl *provider.Plan) (*provider.Appl
 // outputs are the binding outputs both placements record.
 func (p *Provider) outputs(b *bundle, dir string, inv *state.Invocation) map[string]string {
 	out := map[string]string{
-		outRun:         container.ShellCommand(inv.Argv),
+		outRun:         container.RunLine(p.env, inv),
 		outBundle:      p.rel(dir),
 		outRuntime:     b.Runtime,
 		outSDKVersion:  b.SDKVersion,
@@ -293,11 +293,16 @@ func (b *bundle) invocation(a *resolve.Agent, argv []string, workspace string) *
 	if b.Dotenv == "" {
 		env = append(env, b.Secrets...)
 	}
+	tokens := container.SignInTokens(a)
+	for _, t := range tokens {
+		env = append(env, t.Env)
+	}
 	inv := &state.Invocation{
 		Argv:    argv,
 		Task:    state.TaskInput{Flag: "-p", Stdin: true},
 		Env:     env,
 		EnvFile: b.Dotenv,
+		SignIns: tokens,
 		Result:  ResultFormat,
 	}
 	provider.SetWorkspace(inv, a, workspace)

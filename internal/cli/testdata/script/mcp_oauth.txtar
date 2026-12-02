@@ -1,0 +1,171 @@
+# A remote MCP server can sign in with MCP OAuth; each target signs in
+# with solaria mcp login, and a Vault credential with oauth grants the
+# sign-in (ADR 0025). Scripts keep sign-ins in files, not the keychain.
+env ANTHROPIC_API_KEY=
+exec solaria validate
+stdout '^solaria.yaml:\d+:\d+: warning: spec.tools.mcp\[0\]: McpServer "tracker" signs in with MCP OAuth, and the agent gets the target''s sign-in; grant it through a Vault credential with oauth in spec.vaults to scope it to this agent$'
+
+# A run's token needs a sign-in.
+! exec solaria mcp token tracker -t local
+stderr '^Error: Target "local" isn''t signed in to https://mcp.tracker.example/mcp; run solaria mcp login tracker -t local$'
+exec solaria mcp status -t local
+stdout '^  McpServer/tracker +https://mcp.tracker.example/mcp +not signed in; run solaria mcp login tracker -t local +Agent/helper, Agent/reviewer$'
+
+# Only a server whose remote declares oauth signs in.
+! exec solaria mcp login docs -t local
+stderr '^Error: McpServer "docs" doesn''t sign in with MCP OAuth; set oauth on its remote$'
+! exec solaria mcp login tracker -t nowhere
+stderr '^Error: no Target named "nowhere"$'
+
+# Once signed in, token prints the access token, from any folder with
+# --url.
+signin local https://mcp.tracker.example/mcp tok-1
+exec solaria mcp token tracker -t local
+stdout '^tok-1$'
+mkdir elsewhere
+cd elsewhere
+exec solaria mcp token tracker -t local --url https://mcp.tracker.example/mcp
+stdout '^tok-1$'
+cd ..
+exec solaria mcp status -t local
+stdout '^  McpServer/tracker +https://mcp.tracker.example/mcp +signed in, expires \d{4}-\d\d-\d\d \d\d:\d\d UTC, refreshable +Agent/helper, Agent/reviewer$'
+
+# Sign-ins are per target: Managed Agents needs its own, which apply
+# sends to the vault.
+! exec solaria plan -t ma
+stderr 'Vault/tools on managed-agents/cloud: credential "tracker" sends Target "ma"''s MCP OAuth sign-in to https://mcp.tracker.example/mcp: Target "ma" isn''t signed in to https://mcp.tracker.example/mcp; run solaria mcp login tracker -t ma$'
+signin ma https://mcp.tracker.example/mcp tok-2
+exec solaria plan -t ma
+stdout '^      note: stores Target "ma"''s sign-in to https://mcp.tracker.example/mcp, which the host refreshes; the keychain then forgets it$'
+! stdout tok-2
+
+# Logout forgets a sign-in.
+exec solaria mcp logout tracker -t local
+stdout '^Signed Target "local" out of McpServer/tracker.$'
+exec solaria mcp logout tracker -t local
+stdout '^Target "local" isn''t signed in to McpServer/tracker; nothing to do.$'
+
+# What a project gets wrong.
+cd ../broken
+! exec solaria validate
+cmp stdout want.txt
+
+-- solaria.yaml --
+apiVersion: solaria.sh/v1alpha1
+kind: Agent
+metadata: {name: reviewer, labels: {team: review}}
+spec:
+  instructions: [role.md]
+  model: {preferred: anthropic:claude-haiku-5-5}
+  tools:
+    mcp: [{ref: tracker}, {ref: docs}]
+  vaults: [{ref: tools}]
+---
+apiVersion: solaria.sh/v1alpha1
+kind: Agent
+metadata: {name: helper}
+spec:
+  instructions: [role.md]
+  model: {preferred: anthropic:claude-haiku-5-5}
+  tools:
+    mcp: [{ref: tracker}]
+---
+apiVersion: solaria.sh/v1alpha1
+kind: McpServer
+metadata: {name: tracker}
+spec:
+  remotes:
+    - type: streamable-http
+      url: https://mcp.tracker.example/mcp
+      oauth: {}
+---
+apiVersion: solaria.sh/v1alpha1
+kind: McpServer
+metadata: {name: docs}
+spec:
+  remotes:
+    - type: streamable-http
+      url: https://docs.example.com/mcp
+---
+apiVersion: solaria.sh/v1alpha1
+kind: Vault
+metadata: {name: tools}
+spec:
+  credentials:
+    - name: tracker
+      oauth: {}
+      for: {mcpServer: {ref: tracker}}
+---
+apiVersion: solaria.sh/v1alpha1
+kind: Target
+metadata: {name: local}
+spec: {provider: claude-agent-sdk, placement: process}
+---
+apiVersion: solaria.sh/v1alpha1
+kind: Target
+metadata: {name: ma}
+spec:
+  provider: managed-agents
+  placement: cloud
+  agents: {selector: {matchLabels: {team: review}}}
+-- role.md --
+Review pull requests.
+-- ../broken/solaria.yaml --
+apiVersion: solaria.sh/v1alpha1
+kind: Agent
+metadata: {name: reviewer}
+spec:
+  instructions: [role.md]
+  model: {preferred: anthropic:claude-haiku-5-5}
+  tools:
+    mcp: [{ref: tracker}]
+  vaults: [{ref: tools}]
+---
+apiVersion: solaria.sh/v1alpha1
+kind: McpServer
+metadata: {name: tracker}
+spec:
+  remotes:
+    - type: streamable-http
+      url: https://mcp.tracker.example/mcp
+      headers: [{name: authorization, secretRef: TRACKER_TOKEN}]
+      oauth: {}
+---
+apiVersion: solaria.sh/v1alpha1
+kind: McpServer
+metadata: {name: docs}
+spec:
+  remotes:
+    - type: streamable-http
+      url: https://docs.example.com/mcp
+---
+apiVersion: solaria.sh/v1alpha1
+kind: Vault
+metadata: {name: tools}
+spec:
+  credentials:
+    - name: docs
+      oauth: {}
+      for: {mcpServer: {ref: docs}}
+    - name: cli
+      oauth: {}
+      for: {env: CLI_TOKEN}
+---
+apiVersion: solaria.sh/v1alpha1
+kind: Vault
+metadata: {name: both}
+spec:
+  credentials:
+    - name: both
+      secretRef: TRACKER_TOKEN
+      oauth: {}
+      for: {mcpServer: {ref: tracker}}
+-- ../broken/role.md --
+Review.
+-- ../broken/want.txt --
+solaria.yaml:8:17: error: spec.tools.mcp[0]: McpServer "tracker" needs secret "TRACKER_TOKEN", and none of the agent's vaults grants it for that server
+solaria.yaml:8:17: error: spec.tools.mcp[0]: McpServer "tracker" signs in with MCP OAuth, and none of the agent's vaults grants the sign-in; add a credential with oauth for that server
+solaria.yaml:18:24: error: spec.remotes[0].headers[0]: the remote signs in with oauth, which sets the Authorization header; remove the header or oauth
+solaria.yaml:35:14: error: spec.credentials[0].oauth: McpServer "docs" doesn't sign in with MCP OAuth; set oauth on the remote it connects to, or use secretRef
+solaria.yaml:38:14: error: spec.credentials[1].oauth: a sign-in unlocks an MCP server; set for.mcpServer, or use secretRef for a variable
+solaria.yaml:46:7: error: spec.credentials[0]: set exactly one of secretRef and oauth

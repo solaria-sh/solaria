@@ -30,6 +30,7 @@ import (
 	"github.com/solaria-sh/solaria/internal/provider"
 	"github.com/solaria-sh/solaria/internal/providers/container"
 	"github.com/solaria-sh/solaria/internal/resolve"
+	"github.com/solaria-sh/solaria/internal/signin"
 	"github.com/solaria-sh/solaria/internal/state"
 	"github.com/solaria-sh/solaria/internal/validate"
 )
@@ -283,6 +284,16 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		c.value = takeValue(c.auth)
 		v.creds[id] = c
 		reply(w, credJSON(id, parts[1], c))
+	case "POST vaults/*/credentials/*/mcp_oauth_validate":
+		v := f.vaults[parts[1]]
+		if v == nil || v.creds[parts[3]] == nil {
+			fail(w, http.StatusNotFound, "no such credential")
+			return
+		}
+		reply(w, map[string]any{
+			"type": "vault_credential_validation", "credential_id": parts[3], "vault_id": parts[1], "status": "valid",
+			"has_refresh_token": true, "mcp_probe": nil, "refresh": nil, "validated_at": "2026-11-05T12:00:00Z",
+		})
 	case "POST vaults/*/credentials/*", "DELETE vaults/*/credentials/*":
 		v := f.vaults[parts[1]]
 		if v == nil || v.creds[parts[3]] == nil {
@@ -315,7 +326,10 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // takeValue removes a credential's value from its auth, as the host never
 // returns it.
 func takeValue(auth map[string]any) string {
-	for _, k := range []string{"token", "secret_value"} {
+	if ref, ok := auth["refresh"].(map[string]any); ok {
+		delete(ref, "refresh_token")
+	}
+	for _, k := range []string{"token", "secret_value", "access_token"} {
 		if v, ok := auth[k].(string); ok {
 			delete(auth, k)
 			return v
@@ -427,7 +441,7 @@ func hideValues(v any) {
 		return
 	}
 	for k, val := range m {
-		if s, ok := val.(string); ok && (k == "token" || k == "secret_value") && s != "" {
+		if s, ok := val.(string); ok && (k == "token" || k == "secret_value" || k == "access_token" || k == "refresh_token") && s != "" {
 			m[k] = "***"
 		}
 		hideValues(val)
@@ -542,20 +556,21 @@ func project(t *testing.T) string {
 }
 
 type rig struct {
-	t      *testing.T
-	dir    string
-	api    *fakeAPI
-	docker *fakeDocker
-	client anthropic.Client
-	state  *state.Local
-	golden strings.Builder
+	t       *testing.T
+	signIns *signin.Memory
+	dir     string
+	api     *fakeAPI
+	docker  *fakeDocker
+	client  anthropic.Client
+	state   *state.Local
+	golden  strings.Builder
 }
 
 func newRig(t *testing.T) *rig {
 	api, client := newFakeAPI(t)
 	dir := project(t)
 	return &rig{
-		t: t, dir: dir, api: api, client: client,
+		t: t, dir: dir, api: api, client: client, signIns: &signin.Memory{},
 		docker: &fakeDocker{containers: map[string]*container.Container{}},
 		state:  &state.Local{Dir: filepath.Join(dir, ".solaria", "state")},
 	}
@@ -575,7 +590,8 @@ func (r *rig) engine() *engine.Engine {
 		NewProvider: func(_ string, opts provider.Options) (provider.Provider, error) {
 			return NewWithClient(opts, r.client, r.docker), nil
 		},
-		Now: func() time.Time { return time.Date(2026, 11, 5, 12, 0, 0, 0, time.UTC) },
+		Now:     func() time.Time { return time.Date(2026, 11, 5, 12, 0, 0, 0, time.UTC) },
+		SignIns: r.signIns,
 	}
 }
 
@@ -1016,6 +1032,111 @@ func TestVaultLifecycle(t *testing.T) {
 		}
 	}
 	r.check("vault")
+}
+
+// signInProject adds a tracker server that signs in with MCP OAuth, which
+// the reviewer's vault grants (ADR 0025).
+func signInProject(r *rig) {
+	r.t.Helper()
+	vaultProject(r)
+	y := readFile(r.t, filepath.Join(r.dir, "solaria.yaml"))
+	y = strings.Replace(y, "      - {ref: docs, allowTools: [search]}\n", "      - {ref: docs, allowTools: [search]}\n      - {ref: tracker}\n", 1)
+	y = strings.Replace(y, "    - name: gh\n", "    - name: tracker\n      oauth: {}\n      for: {mcpServer: {ref: tracker}}\n    - name: gh\n", 1)
+	y += `---
+apiVersion: solaria.sh/v1alpha1
+kind: McpServer
+metadata: {name: tracker}
+spec:
+  remotes:
+    - type: streamable-http
+      url: https://mcp.tracker.example/mcp
+      oauth: {scopes: [read]}
+`
+	r.edit("solaria.yaml", y)
+}
+
+const trackerURL = "https://mcp.tracker.example/mcp"
+
+func trackerGrant(n int) *signin.Grant {
+	return &signin.Grant{
+		AccessToken: fmt.Sprintf("tracker-access-%d", n), ExpiresAt: time.Date(2099, 1, 1, 0, 0, 0, 0, time.UTC),
+		RefreshToken: fmt.Sprintf("tracker-refresh-%d", n), ClientID: "https://solaria.sh/oauth/client.json",
+		TokenEndpointAuth: "none", TokenEndpoint: "https://auth.tracker.example/token", Issuer: "https://auth.tracker.example",
+		Resource: trackerURL, Scopes: []string{"read"},
+	}
+}
+
+// TestVaultSignIn hands a target's MCP OAuth sign-in to its host vault
+// (ADR 0025) and compares every request with testdata/vault-signin.golden.
+// Tokens reach the host, never the transcript, plan or state, and the
+// keychain forgets a sign-in once the host holds it.
+func TestVaultSignIn(t *testing.T) {
+	t.Setenv("DOCS_TOKEN", "docs-secret-1")
+	t.Setenv("GH_PAT", "gh-secret-1")
+	r := newRig(t)
+	signInProject(r)
+	refresh := engine.PlanOptions{Refresh: true}
+
+	// Without a sign-in, plan fails before any host call.
+	_, err := r.engine().Plan(context.Background(), "ma-cloud", refresh)
+	var failed *engine.FailedError
+	if !errors.As(err, &failed) || !strings.Contains(failed.Diagnostics.String(), `credential "tracker" sends Target "ma-cloud"'s MCP OAuth sign-in to https://mcp.tracker.example/mcp: Target "ma-cloud" isn't signed in to https://mcp.tracker.example/mcp; run solaria mcp login tracker -t ma-cloud`) {
+		t.Fatalf("plan without a sign-in: err = %v", err)
+	}
+
+	if err := r.signIns.Put("ma-cloud", trackerURL, trackerGrant(1)); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.step("create", "ma-cloud", refresh); err != nil {
+		t.Fatal(err)
+	}
+	if g, _ := r.signIns.Get("ma-cloud", trackerURL); g != nil {
+		t.Error("the keychain still holds the sign-in the host was sent")
+	}
+	if got := r.values(); !slices.Contains(got, "tracker-access-1") {
+		t.Errorf("values after create: %q", got)
+	}
+
+	// An unchanged plan needs no sign-in.
+	if err := r.step("unchanged", "ma-cloud", refresh); err != nil {
+		t.Fatal(err)
+	}
+
+	// The host says whether the sign-in still works.
+	st, err := r.state.Read("ma-cloud")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := NewWithClient(provider.Options{Target: "ma-cloud"}, r.client, r.docker)
+	got, err := p.CheckSignIns(context.Background(), st.Vaults["Vault/tools"])
+	if err != nil || got[trackerURL] != "valid" {
+		t.Errorf("CheckSignIns = %v, %v", got, err)
+	}
+	r.api.take()
+
+	// Rotating needs a new sign-in, which replaces the credential.
+	_, err = r.engine().Plan(context.Background(), "ma-cloud", engine.PlanOptions{Refresh: true, RotateSecrets: true})
+	if !errors.As(err, &failed) {
+		t.Fatalf("rotate without a sign-in: err = %v", err)
+	}
+	r.api.take()
+	if err := r.signIns.Put("ma-cloud", trackerURL, trackerGrant(2)); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.step("rotate", "ma-cloud", engine.PlanOptions{Refresh: true, RotateSecrets: true}); err != nil {
+		t.Fatal(err)
+	}
+	if got := r.values(); !slices.Contains(got, "tracker-access-2") || slices.Contains(got, "tracker-access-1") {
+		t.Errorf("values after rotate: %q", got)
+	}
+
+	stateFile, _ := os.ReadFile(filepath.Join(r.dir, ".solaria", "state", "ma-cloud.json"))
+	for _, secret := range []string{"tracker-access", "tracker-refresh"} {
+		if strings.Contains(r.golden.String(), secret) || strings.Contains(string(stateFile), secret) {
+			t.Errorf("a %s value reached the transcript or the state", secret)
+		}
+	}
+	r.check("vault-signin")
 }
 
 // routineProject adds a Routine that ma-cloud runs on weekdays.

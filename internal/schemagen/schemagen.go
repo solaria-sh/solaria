@@ -212,6 +212,9 @@ func extend(s *jsonschema.Schema, kind string) {
 	if d := s.Definitions["CredentialTarget"]; d != nil {
 		d.OneOf = []*jsonschema.Schema{{Required: []string{"mcpServer"}}, {Required: []string{"env"}}}
 	}
+	if d := s.Definitions["Credential"]; d != nil {
+		d.OneOf = []*jsonschema.Schema{{Required: []string{"secretRef"}}, {Required: []string{"oauth"}}}
+	}
 	if d := s.Definitions["KeyValue"]; d != nil {
 		d.OneOf = []*jsonschema.Schema{{Required: []string{"value"}}, {Required: []string{"secretRef"}}}
 	}

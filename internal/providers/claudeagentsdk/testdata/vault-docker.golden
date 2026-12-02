@@ -78,6 +78,9 @@ ENTRYPOINT ["node","/opt/solaria/agent/launch.mjs"]
   "secretEnv": {
     "GH_TOKEN": "GITHUB_PAT"
   },
+  "tokens": [
+    "SOLARIA_MCP_OAUTH_TRACKER"
+  ],
   "set": {
     "CLAUDE_AGENT_SDK_CLIENT_APP": "solaria",
     "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
@@ -85,8 +88,8 @@ ENTRYPOINT ["node","/opt/solaria/agent/launch.mjs"]
     "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
     "ENABLE_CLAUDEAI_MCP_SERVERS": "false",
     "SOLARIA_LOGICAL_ID": "Agent/reviewer",
-    "SOLARIA_RESOLVED_DIGEST": "sha256:a7f15f2c2e0575e77a3b0fca964bca0af4a9911d22d9f15c847d9c548885ca23",
-    "SOLARIA_SPEC_DIGEST": "sha256:a7f15f2c2e0575e77a3b0fca964bca0af4a9911d22d9f15c847d9c548885ca23",
+    "SOLARIA_RESOLVED_DIGEST": "sha256:6aa3aab9fe3c334db732c2ac9e64db8b14c6615c9fd783fe6c035d092ed8df31",
+    "SOLARIA_SPEC_DIGEST": "sha256:6aa3aab9fe3c334db732c2ac9e64db8b14c6615c9fd783fe6c035d092ed8df31",
     "SOLARIA_TARGET": "ci-docker"
   },
   "scratch": {
@@ -115,7 +118,7 @@ ENTRYPOINT ["node","/opt/solaria/agent/launch.mjs"]
   "agent": {
     "logicalId": "Agent/reviewer",
     "target": "ci-docker",
-    "resolvedDigest": "sha256:a7f15f2c2e0575e77a3b0fca964bca0af4a9911d22d9f15c847d9c548885ca23"
+    "resolvedDigest": "sha256:6aa3aab9fe3c334db732c2ac9e64db8b14c6615c9fd783fe6c035d092ed8df31"
   },
   "sdk": {
     "runtime": "node",
@@ -133,7 +136,8 @@ ENTRYPOINT ["node","/opt/solaria/agent/launch.mjs"]
     "allowedTools": [
       "Bash",
       "Read",
-      "mcp__git-host__*"
+      "mcp__git-host__*",
+      "mcp__tracker__*"
     ],
     "disallowedTools": [],
     "permissionMode": "dontAsk",
@@ -146,6 +150,16 @@ ENTRYPOINT ["node","/opt/solaria/agent/launch.mjs"]
         "headers": {
           "Authorization": {
             "secretRef": "GIT_HOST_TOKEN"
+          }
+        }
+      },
+      "tracker": {
+        "type": "http",
+        "url": "https://mcp.tracker.example/mcp",
+        "headers": {
+          "Authorization": {
+            "secretRef": "SOLARIA_MCP_OAUTH_TRACKER",
+            "prefix": "Bearer "
           }
         }
       }
@@ -165,9 +179,9 @@ ENTRYPOINT ["node","/opt/solaria/agent/launch.mjs"]
 === system-prompt.md
 You review pull requests.
 === image
-solaria/ci-docker/reviewer:918162fd6dfd for linux/amd64
+solaria/ci-docker/reviewer:f1264afce92a for linux/amd64
 === run
-docker run --rm -i --platform linux/amd64 --memory 8g --volume "$PWD":/workspace --env GITHUB_PAT --env GIT_HOST_TOKEN --env ANTHROPIC_API_KEY solaria/ci-docker/reviewer:918162fd6dfd
+SOLARIA_MCP_OAUTH_TRACKER="$(solaria mcp token tracker -t ci-docker --url https://mcp.tracker.example/mcp)" docker run --rm -i --platform linux/amd64 --memory 8g --volume "$PWD":/workspace --env GITHUB_PAT --env GIT_HOST_TOKEN --env SOLARIA_MCP_OAUTH_TRACKER --env ANTHROPIC_API_KEY solaria/ci-docker/reviewer:f1264afce92a
 === invocation
 {
   "argv": [
@@ -186,8 +200,10 @@ docker run --rm -i --platform linux/amd64 --memory 8g --volume "$PWD":/workspace
     "--env",
     "GIT_HOST_TOKEN",
     "--env",
+    "SOLARIA_MCP_OAUTH_TRACKER",
+    "--env",
     "ANTHROPIC_API_KEY",
-    "solaria/ci-docker/reviewer:918162fd6dfd"
+    "solaria/ci-docker/reviewer:f1264afce92a"
   ],
   "workspace": "mount",
   "workspaceAccess": "read-write",
@@ -198,16 +214,24 @@ docker run --rm -i --platform linux/amd64 --memory 8g --volume "$PWD":/workspace
   "env": [
     "ANTHROPIC_API_KEY",
     "GITHUB_PAT",
-    "GIT_HOST_TOKEN"
+    "GIT_HOST_TOKEN",
+    "SOLARIA_MCP_OAUTH_TRACKER"
+  ],
+  "signIns": [
+    {
+      "env": "SOLARIA_MCP_OAUTH_TRACKER",
+      "server": "tracker",
+      "url": "https://mcp.tracker.example/mcp"
+    }
   ],
   "result": "solaria.sh/result/v1"
 }
 === labels
 sh.solaria.logical-id=Agent/reviewer
-sh.solaria.resolved-digest=sha256:a7f15f2c2e0575e77a3b0fca964bca0af4a9911d22d9f15c847d9c548885ca23
+sh.solaria.resolved-digest=sha256:6aa3aab9fe3c334db732c2ac9e64db8b14c6615c9fd783fe6c035d092ed8df31
 sh.solaria.sdk-runtime=node
 sh.solaria.sdk-version=0.3.319
-sh.solaria.spec-digest=sha256:a7f15f2c2e0575e77a3b0fca964bca0af4a9911d22d9f15c847d9c548885ca23
+sh.solaria.spec-digest=sha256:6aa3aab9fe3c334db732c2ac9e64db8b14c6615c9fd783fe6c035d092ed8df31
 sh.solaria.target=ci-docker
 === secrets
 GITHUB_PAT,GIT_HOST_TOKEN

@@ -65,6 +65,7 @@ var printer = message.NewPrinter(language.English)
 // schemas, keyed by the end of the failing keyword's location.
 var messages = map[string]string{
 	"/$defs/KeyValue/oneOf":      "set exactly one of value and secretRef",
+	"/$defs/Credential/oneOf":    "set exactly one of secretRef and oauth",
 	"/$defs/McpServerSpec/anyOf": "set packages, remotes, or both",
 	"/$defs/SetupVar/not":        "set value or secretRef, not both",
 	"/$defs/OutputSchema/oneOf":  "must be a path to a JSON or YAML file, or a JSON Schema object",

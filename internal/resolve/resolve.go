@@ -169,6 +169,9 @@ func (a *Agent) SecretVars() map[string]string {
 	}
 	for _, v := range a.Definition.Vaults {
 		for _, c := range v.Credentials {
+			if c.OAuth {
+				continue // a sign-in, not a secret: see SignIns
+			}
 			name := c.SecretRef
 			if c.Env != "" {
 				name = c.Env
@@ -177,6 +180,65 @@ func (a *Agent) SecretVars() map[string]string {
 		}
 	}
 	return out
+}
+
+// SignIn is an MCP OAuth sign-in a run needs: the server's remote that
+// declares oauth, and the variable that carries its access token (ADR
+// 0025).
+type SignIn struct {
+	// Server is the McpServer's name.
+	Server string
+	// Remote is the remote the agent connects to.
+	Remote v1alpha1.MCPRemote
+	// Env is the variable launchers read the access token from.
+	Env string
+}
+
+// SignIns lists the MCP OAuth sign-ins the agent's runs use, by server: an
+// agent with vaults gets those its vaults grant, and an agent without
+// vaults every one its servers declare (ADR 0025).
+func (a *Agent) SignIns() []SignIn {
+	granted := map[string]bool{}
+	for _, v := range a.Definition.Vaults {
+		for _, c := range v.Credentials {
+			if c.OAuth {
+				granted[c.MCPServer] = true
+			}
+		}
+	}
+	var out []SignIn
+	for _, name := range slices.Sorted(maps.Keys(a.Definition.Tools.MCP)) {
+		r := PreferredRemote(a.Definition.Tools.MCP[name].Spec)
+		if r == nil || r.OAuth == nil {
+			continue
+		}
+		if len(a.Definition.Vaults) > 0 && !granted[name] {
+			continue
+		}
+		out = append(out, SignIn{Server: name, Remote: *r, Env: SignInEnv(name)})
+	}
+	return out
+}
+
+// SignInEnv is the variable that carries a server's access token into a
+// run: SOLARIA_MCP_OAUTH_ and the server's name in capitals, with
+// underscores for hyphens.
+func SignInEnv(server string) string {
+	return "SOLARIA_MCP_OAUTH_" + strings.ToUpper(strings.ReplaceAll(server, "-", "_"))
+}
+
+// PreferredRemote is the remote every provider connects to when a server
+// has one: the first streamable-http remote, else the first sse one. It
+// returns nil for a server with packages only.
+func PreferredRemote(s v1alpha1.McpServerSpec) *v1alpha1.MCPRemote {
+	for _, want := range []v1alpha1.RemoteType{v1alpha1.RemoteStreamableHTTP, v1alpha1.RemoteSSE} {
+		for i, r := range s.Remotes {
+			if r.Type == want {
+				return &s.Remotes[i]
+			}
+		}
+	}
+	return nil
 }
 
 // ServerSecrets lists the secrets an MCP server uses in a remote's headers
@@ -515,7 +577,7 @@ func override(d Definition, o v1alpha1.AgentOverride, provider string) (Definiti
 func vault(spec v1alpha1.VaultSpec) Vault {
 	v := Vault{Credentials: make([]Credential, 0, len(spec.Credentials))}
 	for _, c := range spec.Credentials {
-		cr := Credential{Name: c.Name, SecretRef: c.SecretRef, Env: c.For.Env}
+		cr := Credential{Name: c.Name, SecretRef: c.SecretRef, OAuth: c.OAuth != nil, Env: c.For.Env}
 		if c.For.MCPServer != nil {
 			cr.MCPServer = c.For.MCPServer.Ref
 		}

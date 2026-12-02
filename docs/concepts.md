@@ -105,7 +105,7 @@ spec:
 
 ### Credentials and vaults
 
-An McpServer names the secrets it needs with `secretRef`, in a remote's headers or a package's environment variables. The target's secret source (`secrets.source`: the caller's environment, or a dotenv file) holds the values. A Vault decides which agents get them:
+An McpServer names the secrets it needs with `secretRef`, in a remote's headers or a package's environment variables, or signs in with OAuth (see [Signing in to MCP servers](#signing-in-to-mcp-servers)). The target's secret source (`secrets.source`: the caller's environment, or a dotenv file) holds the values. A Vault decides which agents get them:
 
 ```yaml
 apiVersion: solaria.sh/v1alpha1
@@ -132,6 +132,43 @@ spec:
 Once an agent lists a vault, it gets exactly the credentials of its vaults: a secret one of its servers needs that no vault grants for that server fails `validate`. An agent without vaults still gets every secret its servers name, and `validate` warns, so a project can move to vaults one agent at a time. A Vault never holds a value. The digest covers each credential's name, secret name and target, so granting one changes the agent's `resolvedDigest`.
 
 Where a vault's credentials reach the run depends on the provider. Launchers pass only the vault's credentials into the run: see [claude-agent-sdk](providers/claude-agent-sdk.md) and [gitagent](providers/gitagent.md#limits). On [managed-agents](providers/managed-agents.md#vaults), apply keeps a host vault for each Vault, which sessions attach, and `solaria apply --rotate-secrets` sends changed values to it.
+
+### Signing in to MCP servers
+
+Hosted MCP servers often sign people in with OAuth instead of taking a token, and each person who connects gets their own. A remote that does sets `oauth`, and a Vault credential grants the target's sign-in in place of a secret ([ADR 0025](adr/0025-mcp-oauth-sign-in.md)):
+
+```yaml
+kind: McpServer
+metadata: {name: tracker}
+spec:
+  remotes:
+    - type: streamable-http
+      url: https://mcp.tracker.example/mcp
+      oauth: {}              # or {scopes: [read], clientId: ...}
+---
+kind: Vault
+metadata: {name: tracker}
+spec:
+  credentials:
+    - name: tracker
+      oauth: {}
+      for: {mcpServer: {ref: tracker}}
+```
+
+Each target signs in once, on a machine with a browser:
+
+```console
+$ solaria mcp login tracker -t dev
+Open this URL to sign in: …
+Signed Target "dev" in to McpServer/tracker (https://mcp.tracker.example/mcp).
+```
+
+`login` follows the MCP authorization specification: it finds the server's authorization server, uses the remote's `clientId`, Solaria's client ID metadata document or a client it registers, and signs in with PKCE in the browser. The tokens go to the OS keychain (Keychain, Credential Manager or Secret Service), one entry per target and server URL. They never reach the configuration, state, plans or rendered files. `solaria mcp status -t <target>` lists each sign-in and when its access token expires, and `solaria mcp logout` forgets one.
+
+- **Local runs** (claude-agent-sdk and gitagent) send `Authorization: Bearer` from a variable named after the server, `SOLARIA_MCP_OAUTH_<SERVER>`. The `run` command `status` shows sets it with `solaria mcp token`, which prints a valid access token, refreshing it first when it's about to expire. A run reads its token when it starts, so a run that outlives the token loses the server partway through.
+- **Managed Agents** gets the sign-in as an `mcp_oauth` credential in the host vault, with its refresh token, and refreshes it on its own. Apply sends it when the credential is created or with `--rotate-secrets`, and the keychain then forgets it: refresh tokens work once, so a sign-in has one holder. Plan fails when apply must send a sign-in the keychain doesn't have; later applies need none, so CI can apply once a person has.
+
+A target acts as the account that signed in for it. Sign a shared target in with an account meant for it, such as a bot, since its routines otherwise act as one teammate for everyone. CI has no browser or keychain: use a server's static token through `secretRef` where it offers one.
 
 ### Routines
 
@@ -564,6 +601,7 @@ The `invocation`:
 | `task` | `flag` comes before the task, as in `-p "Review the diff."`. With `stdin`, the command also reads the task from stdin when the flag isn't given. |
 | `env` | Variables the command reads from the caller's environment |
 | `envFile` | The dotenv file the secrets come from |
+| `signIns` | The MCP OAuth access tokens the command reads, each as `env`, `server` and `url`. Set each variable to the output of `solaria mcp token <server> -t <target> --url <url>`, as `run` does. |
 | `result` | What the command prints on stdout, when it's a format Solaria defines: `solaria.sh/result/v1` is the launcher's JSON (see [claude-agent-sdk](providers/claude-agent-sdk.md#what-a-run-prints)) |
 
 Both name secrets, never their values.

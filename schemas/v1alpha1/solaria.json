@@ -254,6 +254,18 @@
       "description": "A container in an Azure storage account that holds state blobs."
     },
     "Credential": {
+      "oneOf": [
+        {
+          "required": [
+            "secretRef"
+          ]
+        },
+        {
+          "required": [
+            "oauth"
+          ]
+        }
+      ],
       "properties": {
         "name": {
           "type": "string",
@@ -266,6 +278,10 @@
           "pattern": "^[A-Z_][A-Z0-9_]*$",
           "description": "Name of the secret that holds the value, in the target's secret source (a variable or a dotenv entry)."
         },
+        "oauth": {
+          "$ref": "#/$defs/CredentialOAuth",
+          "description": "Grants the target's MCP OAuth sign-in to an McpServer whose remote declares oauth. The tokens come from solaria mcp login, never from the configuration (ADR 0025)."
+        },
         "for": {
           "$ref": "#/$defs/CredentialTarget",
           "description": "What the credential unlocks: an MCP server, or an environment variable of the run."
@@ -275,10 +291,15 @@
       "type": "object",
       "required": [
         "name",
-        "secretRef",
         "for"
       ],
-      "description": "One secret and what it unlocks."
+      "description": "One secret, or one MCP OAuth sign-in, and what it unlocks. Set exactly one of secretRef and oauth."
+    },
+    "CredentialOAuth": {
+      "properties": {},
+      "additionalProperties": false,
+      "type": "object",
+      "description": "Grants a target's MCP OAuth sign-in. It has no fields: oauth: {}."
     },
     "CredentialTarget": {
       "oneOf": [
@@ -581,6 +602,10 @@
           },
           "type": "array",
           "description": "Headers sent with every request."
+        },
+        "oauth": {
+          "$ref": "#/$defs/RemoteOAuth",
+          "description": "OAuth says the server signs users in with MCP OAuth. Each target signs in with solaria mcp login, and a Vault credential with oauth grants the sign-in to agents; no token goes in the configuration (ADR 0025). The remote can't also send an Authorization header."
         }
       },
       "additionalProperties": false,
@@ -945,6 +970,25 @@
       "additionalProperties": false,
       "type": "object",
       "description": "Narrows how the agent may use its tools."
+    },
+    "RemoteOAuth": {
+      "properties": {
+        "scopes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "uniqueItems": true,
+          "description": "Scopes to ask for. Empty means those the server's metadata advertises."
+        },
+        "clientId": {
+          "type": "string",
+          "description": "Client ID registered with the server's authorization server. Empty means Solaria's client ID metadata document, where the authorization server accepts one, or else dynamic client registration."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "description": "How a target signs in to a remote with MCP OAuth. Most servers need no fields: oauth: {}."
     },
     "ResourcesSpec": {
       "properties": {

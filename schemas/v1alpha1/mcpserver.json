@@ -165,6 +165,10 @@
           },
           "type": "array",
           "description": "Headers sent with every request."
+        },
+        "oauth": {
+          "$ref": "#/$defs/RemoteOAuth",
+          "description": "OAuth says the server signs users in with MCP OAuth. Each target signs in with solaria mcp login, and a Vault credential with oauth grants the sign-in to agents; no token goes in the configuration (ADR 0025). The remote can't also send an Authorization header."
         }
       },
       "additionalProperties": false,
@@ -253,6 +257,25 @@
         "name"
       ],
       "description": "Identifies a resource."
+    },
+    "RemoteOAuth": {
+      "properties": {
+        "scopes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "uniqueItems": true,
+          "description": "Scopes to ask for. Empty means those the server's metadata advertises."
+        },
+        "clientId": {
+          "type": "string",
+          "description": "Client ID registered with the server's authorization server. Empty means Solaria's client ID metadata document, where the authorization server accepts one, or else dynamic client registration."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "description": "How a target signs in to a remote with MCP OAuth. Most servers need no fields: oauth: {}."
     }
   },
   "properties": {

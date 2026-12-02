@@ -10,6 +10,7 @@ import (
 	"github.com/solaria-sh/solaria/internal/api/v1alpha1"
 	"github.com/solaria-sh/solaria/internal/diag"
 	"github.com/solaria-sh/solaria/internal/resolve"
+	"github.com/solaria-sh/solaria/internal/signin"
 	"github.com/solaria-sh/solaria/internal/state"
 )
 
@@ -50,6 +51,9 @@ type Options struct {
 	// Log receives progress from long operations, such as image builds.
 	// Nil means discard.
 	Log io.Writer
+	// SignIns keeps targets' MCP OAuth sign-ins, for providers that hand
+	// them to their host (ADR 0025). Nil means none are kept.
+	SignIns signin.Store
 }
 
 // Factory creates a provider.
