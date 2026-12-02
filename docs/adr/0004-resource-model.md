@@ -55,6 +55,7 @@ Multiple documents may live in one file. Solaria discovers YAML files whose `api
 - **Environment:** where and how agents run: `provider`, `placement`, `sandbox` (ADR 0007), `secrets`, `telemetry`, `overrides.<agent>`, an optional label `selector`, and `inputs` that bind the agents' run inputs (ADR 0017).
 - **McpServer:** a reusable MCP server definition (ADR 0005).
 - **Vault:** credentials scoped to the agents that reference it (ADR 0016).
+- ADR 0024 proposes a **Routine** kind: an agent run on a schedule, in the targets that list it.
 
 The Agent and Environment split follows the hosts themselves. Managed Agents, for example, keeps model, system prompt, tools, skills and MCP on the agent, while budgets and vaults are set when a session starts.
 
