@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The project uses [Seman
 
 After 0.1.0, [release-please](https://github.com/googleapis/release-please) writes this file from the Conventional Commit messages on `main`: `feat` under Added, `fix` under Fixed, `perf` and `revert` under Changed, breaking changes first. Don't edit it by hand; see [Releasing](CONTRIBUTING.md#releasing) for how to change an entry. 0.1.0 was written by hand in the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
+## [0.21.0](https://github.com/solaria-sh/solaria/compare/v0.20.0...v0.21.0) (2026-12-03)
+
+
+### Added
+
+* add a Routine kind that runs an agent on a schedule (ADR 0024) ([#75](https://github.com/solaria-sh/solaria/issues/75)) ([879aa00](https://github.com/solaria-sh/solaria/commit/879aa00f0fc61a1f591d389a5eee326af1bbe947))
+* add an openbot provider that writes an import file and prints the steps to finish (ADR 0026) ([#80](https://github.com/solaria-sh/solaria/issues/80)) ([ab86295](https://github.com/solaria-sh/solaria/commit/ab86295e25fd3e03449e5533fff70607ce0c33fe))
+* sign targets in to remote MCP servers with MCP OAuth (ADR 0025) ([#78](https://github.com/solaria-sh/solaria/issues/78)) ([399c2bb](https://github.com/solaria-sh/solaria/commit/399c2bbb2d4fff61223b4a0c2bf80df5cab49d9f))
+
 ## [0.20.0](https://github.com/solaria-sh/solaria/compare/v0.19.0...v0.20.0) (2026-12-01)
 
 
