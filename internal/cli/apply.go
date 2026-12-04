@@ -298,6 +298,11 @@ func summary(w io.Writer, operation string, plan *engine.Plan, applyErr error) {
 			if run := e.Binding.Outputs["run"]; run != "" {
 				fmt.Fprintf(&b, "    run: %s\n", run)
 			}
+			// Variables the agent reads from the shell that starts it,
+			// on hosts where the person starts it (ADR 0027).
+			if export := e.Binding.Outputs["export"]; export != "" {
+				fmt.Fprintf(&b, "    export before starting it: %s\n", export)
+			}
 		}
 	}
 	// Steps a person takes on the host to finish (ADR 0026).

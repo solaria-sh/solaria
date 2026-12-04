@@ -1,0 +1,38 @@
+---
+name: reviewer
+description: 'Reviews pull requests against the team''s checklist: tests, then docs'
+model: claude-sonnet-5-5
+effort: high
+maxTurns: 40
+tools: [Glob, Grep, Read, mcp__fetch__*, mcp__files__list_directory, mcp__files__read_file, mcp__github__*, mcp__legacy__*, mcp__linear__*]
+skills: [review-checklist]
+omitClaudeMd: true
+mcpServers:
+  - fetch:
+      type: stdio
+      command: uvx
+      args: [mcp-server-fetch==2026.6.1]
+  - files:
+      type: stdio
+      command: sh
+      args: [-c, exec env "API_TOKEN=$FILES_TOKEN" "$0" "$@", npx, -y, '@modelcontextprotocol/server-filesystem@2026.1.14', --root, /tmp/shared]
+      env:
+        LOG: info
+  - github:
+      type: http
+      url: https://api.githubcopilot.com/mcp/
+      headers:
+        Authorization: ${GITHUB_TOKEN}
+        X-Toolsets: repos,issues
+  - legacy:
+      type: sse
+      url: https://legacy.example.com/sse
+  - linear:
+      type: http
+      url: https://mcp.linear.app/mcp
+      oauth:
+        clientId: solaria-test
+---
+You review pull requests.
+
+Be brief.

@@ -1,6 +1,6 @@
 ---
-status: proposed
-date: 2026-12-02
+status: accepted
+date: 2026-12-04
 decision-makers: Renan Tarouco da Fonseca
 ---
 
@@ -187,3 +187,17 @@ You review pull requests. ...
 - Still to check in the implementation:
   - whether an empty `tools` list gives an agent no tools, or whether Claude Code reads it as "inherit";
   - the oldest Claude Code version the provider supports.
+
+### Implementation notes (2026-12-03)
+
+- **Tools.** Claude Code reads an empty `tools` list as every tool, and doesn't take `*` in `disallowedTools`. So an agent with no built-in or MCP tools gets every built-in tool it knows denied by name in `disallowedTools`, and plan warns that tools from the person's own MCP servers and plugins still reach it.
+- **Secrets in a stdio server.** Claude Code doesn't expand `${VAR}` in an agent file's inline `env`: the server got the literal text, with the variable exported. A stdio server does inherit the environment `claude` starts with. So a variable named after its secret is left out of the file, and one under another name is set through `sh -c 'exec env "NAME=$SECRET" "$0" "$@"'`. This replaces `${VAR}` for packages. The person still exports the secret's name, as apply lists it.
+- **Secrets in a remote's headers** are still written as `${SECRET}`, the whole header value, since a header's value is the secret (ADR 0016); the `Bearer` in the example above is the secret's own. Claude Code expands it, as a subagent and as `claude --agent`. With the variable unset it sends the literal `${SECRET}`, so the export apply lists matters.
+- **Shared state** fails `validate`, not plan: the CLI opens a target's state backend before it asks any provider.
+- **Status** records an invocation: `claude --agent <name>`, a task after `-p` or on stdin, the session's folder as the workspace, and the variables to export.
+- **Checked against Claude Code 2.1.332**, on 2026-12-03, with an agent applied to `user` and to `project`:
+  - from `~/.claude`, as a subagent and as `claude --agent`, the inline stdio server connected and `mcp__<server>__*` in `tools` granted its tools;
+  - as a subagent, the skill was preloaded, `omitClaudeMd` kept the project's CLAUDE.md out, and `claudeMd: true` let it in. Claude Code's own description of `omitClaudeMd` says it applies when the agent runs as a subagent;
+  - from a project folder the person hadn't trusted, Claude Code skipped the agent's MCP servers, as its docs say, also under `-p`.
+  - on 2026-12-04, from `~/.claude`, an inline streamable HTTP server got the exported value of a `${SECRET}` header, as a subagent and as `claude --agent`.
+- **Oldest version.** The provider is tested with Claude Code 2.1.332. It needs a version that reads inline `mcpServers` and `omitClaudeMd` in agent files; older versions weren't checked.
