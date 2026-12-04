@@ -1,0 +1,256 @@
+# The claude-code provider writes agent files into a person's own Claude
+# Code (ADR 0027).
+env HOME=$WORK/home
+mkdir home/.claude/agents
+cp mine.md home/.claude/agents/mine.md
+cd proj
+exec solaria validate
+stdout '^valid: '
+
+# user writes to ~/.claude and prints how to start the agent.
+exec solaria apply -t mine --auto-approve
+cmp stdout apply-user.txt
+cmp $HOME/.claude/agents/triager.md triager-agent.md
+cmp $HOME/.claude/skills/triage/SKILL.md skills/triage/SKILL.md
+cmp $HOME/.claude/agents/mine.md ../mine.md
+exec solaria status -t mine -a triager
+stdout '^  run: claude --agent triager$'
+stdout '^  environment: FILES_TOKEN$'
+exec solaria plan -t mine --detailed-exitcode
+stdout 'No changes'
+
+# A hand edit is drift, and apply writes the file back.
+cp ../edited.md $HOME/.claude/agents/triager.md
+! exec solaria plan -t mine --detailed-exitcode
+stdout '^  ~ Agent/triager \(changed outside Solaria since the last apply\)$'
+exec solaria apply -t mine --auto-approve
+cmp $HOME/.claude/agents/triager.md triager-agent.md
+
+# A deleted agent file means the agent is gone, so plan creates it again.
+rm $HOME/.claude/agents/triager.md
+! exec solaria plan -t mine --detailed-exitcode
+stdout '^  \+ Agent/triager \(deleted outside Solaria; it will be created again\)$'
+exec solaria apply -t mine --auto-approve
+cmp $HOME/.claude/agents/triager.md triager-agent.md
+
+# $CLAUDE_CONFIG_DIR moves the files, and apply removes the old ones.
+env CLAUDE_CONFIG_DIR=$WORK/config
+exec solaria apply -t mine --auto-approve
+stdout '^  ~ Agent/triager \(its files in Claude Code change\)$'
+exists $WORK/config/agents/triager.md
+exists $WORK/config/skills/triage/SKILL.md
+! exists $HOME/.claude/agents/triager.md
+! exists $HOME/.claude/skills
+exists $HOME/.claude/agents/mine.md
+env CLAUDE_CONFIG_DIR=
+
+# Solaria doesn't overwrite what it didn't write.
+mkdir $HOME/.claude/skills/triage
+cp ../mine.md $HOME/.claude/skills/triage/SKILL.md
+! exec solaria plan -t mine
+stderr '~/.claude/skills/triage exists and Solaria didn''t write it; move it away, or rename the skill$'
+rm $HOME/.claude/skills
+
+# project writes to .claude in a git repository and keeps the files out of
+# git; the run line starts there.
+exec git init -q $WORK/repo
+exec solaria apply -t repo --auto-approve
+stdout '^    run: cd .*/repo && claude --agent triager$'
+stdout '^      note: Claude Code starts its MCP servers once you trust .*/repo$'
+exists $WORK/repo/.claude/agents/triager.md
+grep '^/\.claude/agents/triager\.md$' $WORK/repo/.git/info/exclude
+grep '^/\.claude/skills/triage/$' $WORK/repo/.git/info/exclude
+exec git -C $WORK/repo status --porcelain --untracked-files=all
+! stdout .
+
+# Destroy deletes the files and the exclude entries, and nothing else.
+exec solaria destroy -t repo --auto-approve
+! exists $WORK/repo/.claude/agents
+! exists $WORK/repo/.claude/skills
+! grep 'triager' $WORK/repo/.git/info/exclude
+! grep 'Written by solaria' $WORK/repo/.git/info/exclude
+exec solaria destroy -t mine --auto-approve
+! exists $WORK/config/agents/triager.md
+exists $HOME/.claude/agents/mine.md
+
+# Shared state fails validation, before Solaria opens it.
+cd ../broken
+! exec solaria validate
+stdout 'error: spec.state: a claude-code target writes into one person''s own Claude Code, so its state stays with them; remove spec.state$'
+
+# What a subagent file can't hold fails before apply.
+replace solaria.yaml '  state: {azureBlob: {account: acct, container: state}}\n' ''
+! exec solaria plan -t mine
+cmp stderr broken.txt
+
+-- mine.md --
+---
+name: mine
+description: My own agent
+---
+Mine.
+-- edited.md --
+---
+name: triager
+description: Edited by hand
+---
+Hello.
+-- proj/solaria.yaml --
+apiVersion: solaria.sh/v1alpha1
+kind: Agent
+metadata: {name: triager}
+spec:
+  description: Takes the triage queue to ready-for-planning
+  instructions: [triager.md]
+  model: {preferred: "anthropic:claude-sonnet-5-5", effort: high}
+  skills: [skills/triage]
+  limits: {maxTurns: 40}
+  tools:
+    builtin: {claude-code: [Read, Grep, Glob]}
+    mcp: [{ref: linear}, {ref: files, allowTools: [read_file]}]
+---
+apiVersion: solaria.sh/v1alpha1
+kind: McpServer
+metadata: {name: linear}
+spec:
+  remotes:
+    - type: streamable-http
+      url: https://mcp.linear.app/mcp
+      oauth: {}
+---
+apiVersion: solaria.sh/v1alpha1
+kind: McpServer
+metadata: {name: files}
+spec:
+  packages:
+    - registryType: npm
+      identifier: "@modelcontextprotocol/server-filesystem"
+      version: 2026.1.14
+      transport: {type: stdio}
+      packageArguments: [{type: positional, value: /tmp/shared}]
+      environmentVariables: [{name: API_TOKEN, secretRef: FILES_TOKEN}]
+---
+apiVersion: solaria.sh/v1alpha1
+kind: Target
+metadata: {name: mine}
+spec:
+  provider: claude-code
+  placement: user
+---
+apiVersion: solaria.sh/v1alpha1
+kind: Target
+metadata: {name: repo}
+spec:
+  provider: claude-code
+  placement: project
+  providers:
+    claude-code: {dir: ../repo}
+-- proj/triager.md --
+You triage the queue.
+-- proj/skills/triage/SKILL.md --
+---
+name: triage
+description: How to triage an issue
+---
+Read it, label it, size it.
+-- proj/apply-user.txt --
+Target mine (claude-code/user)
+
+  + Agent/triager
+      resolvedDigest: sha256:df57de27124d
+      note: writes ~/.claude/agents/triager.md and 1 skill folder in ~/.claude/skills
+      note: sign in to MCP server linear with /mcp in Claude Code
+
+Plan: 1 to create, 0 to update, 0 to replace, 0 to delete.
+
+Apply complete: 1 created, 0 updated, 0 replaced, 0 deleted. State serial 1.
+  Agent/triager: ~/.claude/agents/triager.md (sha256:df57de27124d)
+    run: claude --agent triager
+    export before starting it: FILES_TOKEN
+-- proj/triager-agent.md --
+---
+name: triager
+description: Takes the triage queue to ready-for-planning
+model: claude-sonnet-5-5
+effort: high
+maxTurns: 40
+tools: [Glob, Grep, Read, mcp__files__read_file, mcp__linear__*]
+skills: [triage]
+omitClaudeMd: true
+mcpServers:
+  - files:
+      type: stdio
+      command: sh
+      args: [-c, exec env "API_TOKEN=$FILES_TOKEN" "$0" "$@", npx, -y, '@modelcontextprotocol/server-filesystem@2026.1.14', /tmp/shared]
+  - linear:
+      type: http
+      url: https://mcp.linear.app/mcp
+---
+You triage the queue.
+-- broken/solaria.yaml --
+apiVersion: solaria.sh/v1alpha1
+kind: Agent
+metadata: {name: plain}
+spec:
+  instructions: [a.md]
+  model: {preferred: "anthropic:claude-haiku-5-5"}
+  skills: [one/review]
+  providers:
+    claude-code: {claudeMd: yes-please, color: blue}
+---
+apiVersion: solaria.sh/v1alpha1
+kind: Agent
+metadata: {name: other}
+spec:
+  description: Another agent
+  instructions: [a.md]
+  model: {preferred: "anthropic:claude-haiku-5-5"}
+  skills: [two/review]
+  permissions: {ask: {builtin: {claude-code: [Bash]}}}
+  tools: {builtin: {claude-code: [Bash]}}
+---
+apiVersion: solaria.sh/v1alpha1
+kind: Routine
+metadata: {name: daily}
+spec:
+  agent: {ref: other}
+  schedule: {cron: "0 9 * * *", timezone: UTC}
+  task: {text: Go.}
+---
+apiVersion: solaria.sh/v1alpha1
+kind: Target
+metadata: {name: mine}
+spec:
+  provider: claude-code
+  placement: user
+  secrets: {source: dotenv}
+  routines: [{ref: daily}]
+  state: {azureBlob: {account: acct, container: state}}
+  providers:
+    claude-code: {dir: somewhere}
+-- broken/a.md --
+Hi.
+-- broken/one/review/SKILL.md --
+---
+name: review
+description: Review one way
+---
+One.
+-- broken/two/review/SKILL.md --
+---
+name: review
+description: Review another way
+---
+Two.
+-- broken/broken.txt --
+solaria.yaml:9:5: warning: spec.providers.claude-code: fields for one provider make Agent/plain less portable
+solaria.yaml: warning: Agent/other on claude-code/user: permissions.ask isn't applied: Claude Code asks for Bash as your own permission settings say
+solaria.yaml: warning: Agent/plain on claude-code/user: Claude Code gives an agent with no tools list every tool, so its built-in tools are denied by name; tools of your own MCP servers and plugins still reach it
+solaria.yaml: error: Agent/plain on claude-code/user: skill review differs from Agent/other's skill of the same name, and both would be ~/.claude/skills/review; rename one
+solaria.yaml: error: Agent/plain on claude-code/user: spec.description is empty, and Claude Code skips an agent file without one
+solaria.yaml: error: Agent/plain on claude-code/user: spec.providers.claude-code.claudeMd must be true or false
+solaria.yaml: error: Agent/plain on claude-code/user: spec.providers.claude-code.color isn't a setting of this provider; it has claudeMd
+solaria.yaml: error: Target mine on claude-code/user: spec.providers.claude-code.dir is for the project placement; user writes to ~/.claude
+solaria.yaml: error: Target mine on claude-code/user: spec.secrets reads a dotenv file, which Claude Code doesn't read; use source env and export the variables before starting claude
+solaria.yaml:37:20: error: spec.routines[0]: claude-code has no scheduler, so Routine/daily can't run in this target; list it in a target whose provider schedules runs, such as managed-agents (ADR 0024)
+Error: plan failed with 7 errors

@@ -1,0 +1,10 @@
+error: Target mine on claude-code/user: spec.providers.claude-code.dir is for the project placement; user writes to ~/.claude
+error: Target mine on claude-code/user: spec.providers.claude-code.platform isn't a setting of this provider; it has dir
+error: Target mine on claude-code/user: spec.inputs.setup sets variables for setup steps, and Claude Code runs none
+error: Agent/reviewer on claude-code/user: spec.providers.claude-code.memory isn't a setting of this provider; it has claudeMd
+error: Agent/reviewer on claude-code/user: spec.description is empty, and Claude Code skips an agent file without one
+error: Agent/reviewer on claude-code/user: the Target gives it Environment "box", and a Claude Code session runs where the person starts it, under their own sandbox settings; remove the Environment from this target
+error: Agent/reviewer on claude-code/user: Vault "ci" sets the variable NPM_TOKEN, and a Claude Code agent has no variables of its own; put the secret on the MCP server that needs it
+warning: Agent/reviewer on claude-code/user: permissions.ask isn't applied: Claude Code asks for github/create_issue as your own permission settings say
+error: Agent/reviewer on claude-code/user: McpServer "image" comes from oci, and Claude Code runs npm and pypi packages only
+warning: Agent/reviewer on claude-code/user: McpServer "linear": oauth.scopes isn't passed; Claude Code asks for the scopes the server advertises

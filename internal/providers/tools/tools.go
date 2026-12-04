@@ -5,25 +5,31 @@ package tools
 
 import "slices"
 
+// claudeCode lists Claude Code's built-in tools at the SDK version
+// claude-agent-sdk pins: BUILTIN_TOOL_NAMES in
+// @anthropic-ai/claude-agent-sdk's sdk.d.ts at
+// claudeagentsdk.DefaultNodeVersion. Update it when that changes.
+var claudeCode = []string{
+	"Agent", "Artifact", "AskUserQuestion", "Bash", "ClaudeDesign",
+	"CronCreate", "CronDelete", "CronList", "Edit", "EndConversation",
+	"EnterPlanMode", "EnterWorktree", "ExitPlanMode", "ExitWorktree", "Glob",
+	"Grep", "ListAgents", "ListMcpResourcesTool", "LSP", "Monitor",
+	"NotebookEdit", "OfferChromeSetup", "PowerShell", "Projects",
+	"propose_skills", "ProposeGoal", "PushNotification", "Read",
+	"ReadMcpResourceDirTool", "ReadMcpResourceTool", "ReadNotifications",
+	"RemoteTrigger", "ReportFindings", "ScheduleWakeup", "SendFeedback",
+	"SendMessage", "SendUserFile", "SendUserMessage", "ShareOnboardingGuide",
+	"ShowOnboardingRolePicker", "Skill", "SubagentHandback", "TaskCreate",
+	"TaskGet", "TaskList", "TaskStop", "TaskUpdate", "TodoWrite", "ToolSearch",
+	"WaitForMcpServers", "WebFetch", "WebSearch", "Workflow", "Write",
+}
+
 // byProvider maps a provider name to its host's built-in tools.
 var byProvider = map[string][]string{
-	// Claude Code's built-in tools at the SDK version claude-agent-sdk pins:
-	// BUILTIN_TOOL_NAMES in @anthropic-ai/claude-agent-sdk's sdk.d.ts at
-	// claudeagentsdk.DefaultNodeVersion. Update it when that changes.
-	"claude-agent-sdk": {
-		"Agent", "Artifact", "AskUserQuestion", "Bash", "ClaudeDesign",
-		"CronCreate", "CronDelete", "CronList", "Edit", "EndConversation",
-		"EnterPlanMode", "EnterWorktree", "ExitPlanMode", "ExitWorktree", "Glob",
-		"Grep", "ListAgents", "ListMcpResourcesTool", "LSP", "Monitor",
-		"NotebookEdit", "OfferChromeSetup", "PowerShell", "Projects",
-		"propose_skills", "ProposeGoal", "PushNotification", "Read",
-		"ReadMcpResourceDirTool", "ReadMcpResourceTool", "ReadNotifications",
-		"RemoteTrigger", "ReportFindings", "ScheduleWakeup", "SendFeedback",
-		"SendMessage", "SendUserFile", "SendUserMessage", "ShareOnboardingGuide",
-		"ShowOnboardingRolePicker", "Skill", "SubagentHandback", "TaskCreate",
-		"TaskGet", "TaskList", "TaskStop", "TaskUpdate", "TodoWrite", "ToolSearch",
-		"WaitForMcpServers", "WebFetch", "WebSearch", "Workflow", "Write",
-	},
+	// Claude Code's built-in tools, for the Agent SDK and for a person's own
+	// Claude Code (ADR 0027).
+	"claude-agent-sdk": claudeCode,
+	"claude-code":      claudeCode,
 	// gitagent's tools at the pinned commit (crates/tools/src). skill and
 	// todo are always on, so naming them changes nothing.
 	"gitagent": {

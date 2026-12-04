@@ -461,6 +461,12 @@ func target(set *config.Set, r *config.Resource) diag.List {
 		}
 	}
 	diags = append(diags, setupInputs(set, r, selected)...)
+	// A claude-code target writes into one person's own Claude Code, so
+	// its state stays with them (ADR 0027). This is checked here, since a
+	// shared backend is opened before any provider is asked.
+	if spec.State != nil && spec.Provider == "claude-code" {
+		errorf(r.Pos("spec", "state"), "spec.state: a claude-code target writes into one person's own Claude Code, so its state stays with them; remove spec.state")
+	}
 	if s := spec.Secrets; s != nil && s.Source == v1alpha1.SecretsEnv && s.Path != "" {
 		errorf(r.Pos("spec", "secrets", "path"), "spec.secrets.path only applies when source is dotenv")
 	}
