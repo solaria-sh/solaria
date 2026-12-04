@@ -1,6 +1,8 @@
 # The claude-code provider writes agent files into a person's own Claude
 # Code (ADR 0027).
+# Go reads the home folder from USERPROFILE on Windows.
 env HOME=$WORK/home
+env USERPROFILE=$WORK/home
 mkdir home/.claude/agents
 cp mine.md home/.claude/agents/mine.md
 cd proj
@@ -55,8 +57,8 @@ rm $HOME/.claude/skills
 # git; the run line starts there.
 exec git init -q $WORK/repo
 exec solaria apply -t repo --auto-approve
-stdout '^    run: cd .*/repo && claude --agent triager$'
-stdout '^      note: Claude Code starts its MCP servers once you trust .*/repo$'
+stdout '^    run: cd .*repo''? && claude --agent triager$'
+stdout '^      note: Claude Code starts its MCP servers once you trust .*repo$'
 exists $WORK/repo/.claude/agents/triager.md
 grep '^/\.claude/agents/triager\.md$' $WORK/repo/.git/info/exclude
 grep '^/\.claude/skills/triage/$' $WORK/repo/.git/info/exclude
