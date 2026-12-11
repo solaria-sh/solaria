@@ -1,6 +1,8 @@
 # Build output
 /bin/
 /dist/
+# A local go build of the managed-agents worker (the worker image builds it from source)
+/internal/providers/managedagents/worker/worker
 
 # Solaria state, locks and rendered artifacts
 .solaria/
