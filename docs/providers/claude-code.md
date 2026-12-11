@@ -65,6 +65,8 @@ The files are local, so `plan` compares them with what `apply` wrote. A hand edi
 
 An agent with no tools at all gets every built-in tool denied by name in `disallowedTools`, because Claude Code reads an empty `tools` list as every tool. Tools from your own MCP servers and plugins still reach it, and `plan` warns.
 
+Routines fail `plan` because Solaria can't write any of Claude Code's schedulers. `/loop` lasts as long as one session. A Desktop scheduled task keeps its prompt in `~/.claude/scheduled-tasks/<name>/SKILL.md`, but the app keeps its schedule, and only the app or Claude in a Desktop session can set it. A cloud scheduled task belongs to your claude.ai account and is made on the web, in the app or with `/schedule`. To run an agent on a schedule, list the routine in a [managed-agents](managed-agents.md#routines) or [openbot](openbot.md#routines) target, or make a Desktop scheduled task yourself whose prompt asks for the agent.
+
 `omitClaudeMd` keeps your user, project and local `CLAUDE.md` files out of the agent, so it behaves the same for every teammate. Claude Code applies it when the agent runs as a subagent. Set `providers.claude-code.claudeMd: true` on an agent that should follow its repository's `CLAUDE.md`.
 
 ## MCP servers
