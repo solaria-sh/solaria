@@ -192,7 +192,7 @@ spec:
 
 The expression takes numbers, `*`, lists, ranges and steps, what every host that schedules runs accepts; names such as `MON`, `L`, `W`, `#`, `?` and shortcuts such as `@daily` fail `validate`. The timezone must be an IANA name, never `Local`, so a schedule means the same on every machine. `validate` also fails a target that lists a routine whose agent it doesn't receive, and warns about a routine no target lists, or that several do, since it then runs in each.
 
-The routine is applied to the host's scheduler, which starts each run: Solaria still runs nothing (ADR 0002). Only providers whose host schedules runs can take one, so far [managed-agents](providers/managed-agents.md#routines). Plan fails for a target on any other provider that lists a routine.
+The routine is applied to the host's scheduler, which starts each run: Solaria still runs nothing (ADR 0002). Only providers whose host schedules runs can take one, so far [managed-agents](providers/managed-agents.md#routines) and [openbot](providers/openbot.md#routines). Plan fails for a target on any other provider that lists a routine.
 
 A routine has its own digest, over its agent's name, schedule, task text and provider fields, outside the agent's: a new schedule never redeploys the agent. When the agent gets a new version, or its Environment or a vault a new host object, apply moves the routine to it. `status` shows each routine's schedule and next runs, and `solaria.lock` pins its digest.
 
@@ -225,6 +225,8 @@ A **provider** is the code that talks to one kind of host. A **placement** is wh
 | [`gitagent`](providers/gitagent.md) | `docker` | gitagent, in a container image | the same container |
 | [`claude-agent-sdk`](providers/claude-agent-sdk.md) | `process`, `docker` | the Claude Agent SDK, as a Node or Python process | the same process, on the machine that starts it or in a container image |
 | [`managed-agents`](providers/managed-agents.md) | `cloud`, `self-hosted` | Claude Managed Agents | Anthropic's sandbox, or a worker container on your machine |
+| [`openbot`](providers/openbot.md) | `app` | OpenBot, on a desktop or a self-hosted server | wherever OpenBot runs them |
+| [`claude-code`](providers/claude-code.md) | `user`, `project` | your own Claude Code, in a session you start | the same session, on your machine |
 
 ### Built-in tools
 

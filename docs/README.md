@@ -14,7 +14,8 @@
   - [`gitagent`](providers/gitagent.md): a container image that runs gitagent;
   - [`claude-agent-sdk`](providers/claude-agent-sdk.md): the Claude Agent SDK, as a local Node or Python process or in a container image;
   - [`managed-agents`](providers/managed-agents.md): Claude Managed Agents, in the cloud or with a self-hosted sandbox;
-  - [`openbot`](providers/openbot.md): an OpenBot import file, plus the steps to finish in the app.
+  - [`openbot`](providers/openbot.md): an OpenBot import file, plus the steps to finish in the app;
+  - [`claude-code`](providers/claude-code.md): agent files in your own Claude Code.
 - [Architecture decision records](adr/): why Solaria works the way it does.
 - [Spikes](spikes/): what was learned about each host before building its provider.
 

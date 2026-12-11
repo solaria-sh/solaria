@@ -125,6 +125,7 @@ func (b *builder) collect() error {
 		{"docs/providers/claude-agent-sdk.md", "/docs/providers/claude-agent-sdk/", "claude-agent-sdk", "Providers"},
 		{"docs/providers/managed-agents.md", "/docs/providers/managed-agents/", "managed-agents", "Providers"},
 		{"docs/providers/openbot.md", "/docs/providers/openbot/", "openbot", "Providers"},
+		{"docs/providers/claude-code.md", "/docs/providers/claude-code/", "claude-code", "Providers"},
 	}
 	// The ADRs and spikes stay on GitHub: links to them resolve there.
 	b.byURL = map[string]page{}
