@@ -40,9 +40,9 @@ func (e *Engine) desiredRoutines(resolved []resolve.Routine, agents []resolve.Ag
 	return out, nil
 }
 
-// validateRoutines fails a target that lists routines when its provider
-// can't schedule runs, and otherwise asks the provider what it can't
-// schedule.
+// validateRoutines fails a target that lists routines when its host has no
+// scheduler Solaria can write to, and otherwise asks the provider what it
+// can't schedule.
 func (e *Engine) validateRoutines(ctx context.Context, prov provider.Provider, target *config.Resource, routines []*provider.Routine) diag.List {
 	var diags diag.List
 	rh, ok := prov.(provider.RoutineHost)
@@ -50,7 +50,7 @@ func (e *Engine) validateRoutines(ctx context.Context, prov provider.Provider, t
 		if !ok {
 			i := slices.IndexFunc(target.Target().Spec.Routines, func(ref v1alpha1.RoutineRef) bool { return ref.Ref == r.Name })
 			diags = append(diags, diag.Errorf(target.File, target.Pos("spec", "routines", strconv.Itoa(i), "ref"),
-				"spec.routines[%d]: %s has no scheduler, so %s can't run in this target; list it in a target whose provider schedules runs, such as managed-agents (ADR 0024)",
+				"spec.routines[%d]: %s has no scheduler Solaria can write to, so %s can't run in this target; list it in a target whose provider schedules runs, such as managed-agents (ADR 0024)",
 				i, prov.Name(), r.ID()))
 			continue
 		}
@@ -235,7 +235,7 @@ func (e *Engine) routineHost(plan *Plan, name string) (provider.RoutineHost, err
 	}
 	rh, ok := p.(provider.RoutineHost)
 	if !ok {
-		return nil, fmt.Errorf("provider %s has no scheduler", name)
+		return nil, fmt.Errorf("provider %s has no scheduler Solaria can write to", name)
 	}
 	return rh, nil
 }

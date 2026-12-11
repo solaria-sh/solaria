@@ -18,7 +18,7 @@ replace solaria.yaml 'placement: process}' 'placement: process, routines: [{ref:
 exec solaria validate
 stdout '^solaria.yaml:\d+:\d+: warning: Routine/nightly is listed by targets local, ma, so it runs in each of them$'
 ! exec solaria plan -t local
-stderr '^solaria.yaml:\d+:\d+: error: spec.routines\[0\]: claude-agent-sdk has no scheduler, so Routine/nightly can''t run in this target; list it in a target whose provider schedules runs, such as managed-agents \(ADR 0024\)$'
+stderr '^solaria.yaml:\d+:\d+: error: spec.routines\[0\]: claude-agent-sdk has no scheduler Solaria can write to, so Routine/nightly can''t run in this target; list it in a target whose provider schedules runs, such as managed-agents \(ADR 0024\)$'
 cp solaria.yaml.orig solaria.yaml
 
 # The lock file pins a routine's digest next to its agent's.

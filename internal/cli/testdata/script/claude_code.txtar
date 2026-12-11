@@ -254,5 +254,5 @@ solaria.yaml: error: Agent/plain on claude-code/user: spec.providers.claude-code
 solaria.yaml: error: Agent/plain on claude-code/user: spec.providers.claude-code.color isn't a setting of this provider; it has claudeMd
 solaria.yaml: error: Target mine on claude-code/user: spec.providers.claude-code.dir is for the project placement; user writes to ~/.claude
 solaria.yaml: error: Target mine on claude-code/user: spec.secrets reads a dotenv file, which Claude Code doesn't read; use source env and export the variables before starting claude
-solaria.yaml:37:20: error: spec.routines[0]: claude-code has no scheduler, so Routine/daily can't run in this target; list it in a target whose provider schedules runs, such as managed-agents (ADR 0024)
+solaria.yaml:37:20: error: spec.routines[0]: claude-code has no scheduler Solaria can write to, so Routine/daily can't run in this target; list it in a target whose provider schedules runs, such as managed-agents (ADR 0024)
 Error: plan failed with 7 errors

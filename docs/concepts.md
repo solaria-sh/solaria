@@ -192,7 +192,7 @@ spec:
 
 The expression takes numbers, `*`, lists, ranges and steps, what every host that schedules runs accepts; names such as `MON`, `L`, `W`, `#`, `?` and shortcuts such as `@daily` fail `validate`. The timezone must be an IANA name, never `Local`, so a schedule means the same on every machine. `validate` also fails a target that lists a routine whose agent it doesn't receive, and warns about a routine no target lists, or that several do, since it then runs in each.
 
-The routine is applied to the host's scheduler, which starts each run: Solaria still runs nothing (ADR 0002). Only providers whose host schedules runs can take one, so far [managed-agents](providers/managed-agents.md#routines) and [openbot](providers/openbot.md#routines). Plan fails for a target on any other provider that lists a routine.
+The routine is applied to the host's scheduler, which starts each run: Solaria still runs nothing (ADR 0002). Only providers whose host has a scheduler Solaria can write to can take one, so far [managed-agents](providers/managed-agents.md#routines) and [openbot](providers/openbot.md#routines). Plan fails for a target on any other provider that lists a routine. That includes [claude-code](providers/claude-code.md): Claude Code's own scheduled tasks are set up in a session, the desktop app or claude.ai, not from files Solaria writes.
 
 A routine has its own digest, over its agent's name, schedule, task text and provider fields, outside the agent's: a new schedule never redeploys the agent. When the agent gets a new version, or its Environment or a vault a new host object, apply moves the routine to it. `status` shows each routine's schedule and next runs, and `solaria.lock` pins its digest.
 
