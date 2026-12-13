@@ -31,6 +31,7 @@ How should a definition say that callers reach an endpoint through a gateway, an
 - Endpoints without a token, on a network namespace only the target's agents share.
 - A fix in Docker Agent's client, contributed upstream.
 - A proxy that the `docker-agent` provider adds in front of each endpoint.
+- A `Gateway` kind that an extension defines (ADR 0032).
 
 ## Decision outcome
 
@@ -90,6 +91,7 @@ A `Gateway` names a `protocol` and how callers authenticate (`auth`). A `descrip
 - Gateway providers implement a `provider.GatewayHost` interface, and declare for each placement the protocols and auth schemes they serve. A gateway whose protocol or scheme the target's gateway provider doesn't serve fails plan, naming the gateway and the provider.
 - Endpoint providers declare, for each placement, whether their runtime can serve an endpoint behind a gateway. An endpoint behind a gateway on a provider that can't fails plan, naming the endpoint and the provider.
 - The first gateway provider is `agentgateway`, on the `docker` placement. It forwards A2A to a runtime that serves A2A itself, so the endpoint's provider must serve `a2a` (ADR 0028). Later gateway providers may serve agents whose runtime has no A2A server, as protocol adapters; that needs its own ADR, and the kinds don't change.
+- Gateway providers can also be extensions (ADR 0032, proposed in [solaria-sh/solaria#89](https://github.com/solaria-sh/solaria/pull/89)), which host core kinds where a target's provider can't. The kind stays in the core, because the core uses it: validate checks an endpoint's `gateway`, the engine orders gateways before their endpoints, endpoint providers start their servers in the gateway's network namespace, and calling agents reach endpoints through it. How a gateway is deployed is what a provider, compiled in or an extension, supplies. So `agentgateway` is compiled in for now, and a gateway for Kong or Envoy, say, could later come as an extension, with no change to Solaria's core.
 
 ### What apply does on the `docker` placement
 
@@ -178,8 +180,14 @@ When this ADR is accepted:
 - Good, because it would need no new kind.
 - Bad, because it hides a component in a provider's implementation instead of declaring it, it would be rebuilt for every runtime, and it's the kind of injected capability Solaria avoids.
 
+### A `Gateway` kind that an extension defines
+
+- Good, because agentgateway's code would stay out of the core, and anyone could add a gateway without changing Solaria.
+- Bad, because the core needs the kind itself: endpoints reference it, endpoint providers share its network namespace, and calling agents resolve through it. Defining all three across the extension protocol means designing the core reading an extension's outputs, which ADR 0032 doesn't cover.
+- Bad, because agents calling each other would wait on extensions, the larger and less certain piece. Gateway providers as extensions get the first benefit without either cost.
+
 ## More information
 
 - [Gateway spike](../spikes/2026-12-a2a-gateway.md) and [Docker Agent spike](../spikes/2026-11-docker-agent.md).
 - [agentgateway: connect to an agent](https://agentgateway.dev/docs/standalone/latest/documentation/agent/a2a/) and [API key authentication](https://agentgateway.dev/docs/standalone/latest/documentation/configuration/security/authentication/apikey-authn/).
-- ADR 0004 (resource model), ADR 0006 (providers and placements), ADR 0008 (digests), ADR 0028 (endpoints), ADR 0029 (`docker-agent`).
+- ADR 0004 (resource model), ADR 0006 (providers and placements), ADR 0008 (digests), ADR 0028 (endpoints), ADR 0029 (`docker-agent`), ADR 0032 (extensions).
