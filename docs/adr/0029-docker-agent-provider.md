@@ -44,7 +44,7 @@ Name `docker-agent`, placement `docker`. Its capabilities:
 | Capability | Value |
 |---|---|
 | Model providers | Any. `anthropic`, `openai` and `google` map to Docker Agent's own providers (UNVERIFIED); any other prefix names an OpenAI-compatible gateway the Target configures. |
-| Fallback models | No: plan warns, and only `model.preferred` is used |
+| Fallback models | Yes: `fallback.models`, tried in order when the preferred model fails |
 | MCP transports | stdio, streamable HTTP, SSE |
 | Sandbox image | Yes |
 | Local workspace | Yes, for the recorded command |
@@ -83,13 +83,14 @@ spec:
 | Solaria | Docker Agent |
 |---|---|
 | `instructions` | `instruction`, the files joined |
-| `model.preferred` | a `models` entry for the provider or gateway |
+| `model.preferred` | a `models` entry for the provider or gateway, which the agent's `model` names |
+| `model.fallback` | a `models` entry each, listed in the agent's `fallback.models` |
 | `model.effort` | not mapped yet; plan warns |
 | `tools.builtin.docker-agent` | Docker Agent's own tool names, such as `read_file`, `search_files_content`, `write_file`, `edit_file` and `shell` (ADR 0023). The provider enables the toolset each one belongs to and narrows it to the listed tools with its `tools` list. A `filesystem` toolset with only read tools also gets `readonly: true`. |
 | `tools.mcp` | an `mcp` toolset each: the remote when the server has one, else `npx` or `uvx` running the package |
 | `allowTools` | the toolset's `tools` list, which hides the server's other tools from the agent |
 | `permissions` | every tool the agent has goes in `permissions.allow`, and every tool in `ask.builtin.docker-agent` or `ask.mcp` in `permissions.deny`. Runs use `--safety restricted`, so anything else is denied without asking. |
-| `skills` | each skill copied to a folder Docker Agent searches, and listed in `skills` (the folder is UNVERIFIED) |
+| `skills` | each skill copied to the `skills` folder of Docker Agent's kit folder, `DOCKER_AGENT_KIT_DIR`, and listed in `skills`. With a kit folder set, Docker Agent reads skills from it only, never from the workspace or the home folder. |
 | `limits.maxTurns` | `max_iterations` |
 | `limits.timeout`, `maxTokens`, `maxBudgetUsd` | not enforced; plan warns |
 | `output.schema` | `structured_output` with `mode: tool`. The spike found the default, native mode dropped once the agent has used a tool. |
@@ -111,48 +112,50 @@ Cloning the code an agent works on is such a step, so the agent doesn't spend tu
 The provider builds `solaria/<target>/<agent>:<id>` from a generated Dockerfile, as `claude-agent-sdk` does:
 
 1. The sandbox stages every Solaria image shares: the Solaria sandbox base or the Environment's `spec.image`, then its packages (ADR 0007).
-2. The Docker Agent binary, downloaded from Docker's GitHub release for the image's platform and checked against a SHA-256 that Solaria pins for each version it was tested with.
-3. The rendered `agent.yaml`, the skills and the setup entrypoint, in `/opt/solaria/agent`, the only layer a card or setup change rebuilds.
-4. An unprivileged user, `agent`, that the container runs as.
+2. The Docker Agent binary, copied from Docker's official image, `docker/docker-agent:<version>@<digest>`. The digest is the image index's, which covers every platform, and Solaria pins it for each version it was tested with. The binary is static, so it runs on any base.
+3. The rendered agent file, `<agent>.yaml`, and the skills, in `/opt/solaria/agent`, and the setup entrypoint: the only layers a card or setup change rebuilds. Docker Agent names an A2A server's Agent Card after the file, so the file takes the agent's name.
+4. An unprivileged user, `agent`, with the fixed uid 10001, that the container runs as.
 
-Docker Agent reads configuration and keys from its own folders, so the image sets `DOCKER_AGENT_CONFIG_DIR` to an empty folder it owns, `DOCKER_AGENT_DATA_DIR` to a writable one, `DOCKER_AGENT_AUTO_INSTALL=false`, `DOCKER_AGENT_NO_SETUP=1` and `TELEMETRY_ENABLED=false`. Nothing outside the definition is read, even from an Environment's custom image.
+Docker Agent reads configuration and keys from its own folders, so the image sets `DOCKER_AGENT_CONFIG_DIR` to an empty folder it owns, `DOCKER_AGENT_DATA_DIR` to a writable one, `DOCKER_AGENT_KIT_DIR` to the folder with the skills, `DOCKER_AGENT_AUTO_INSTALL=false`, `DOCKER_AGENT_NO_SETUP=1` and `TELEMETRY_ENABLED=false`. Nothing outside the definition is read, even from an Environment's custom image.
 
 ### The recorded command
 
 Apply records the command that runs one task, as every provider whose agents run where you start them does (ADR 0014). It stays the manual way to start an agent, with or without endpoints:
 
 ```
-docker run --rm -i --platform linux/amd64 --memory 8g --volume {workspace}:/workspace \
+docker run --rm --platform linux/amd64 --memory 8g --volume {workspace}:/workspace \
   --env LITELLM_API_KEY … solaria/<target>/<agent>:<id> \
-  run --exec --json --last --safety restricted /opt/solaria/agent/agent.yaml
+  run --exec --json --last --safety restricted /opt/solaria/agent/<agent>.yaml
 ```
 
-- The task is the last argument. The invocation's `task` has no `flag`, which means exactly that. Whether Docker Agent also takes the task on stdin is UNVERIFIED.
+- The task is the last argument. The invocation's `task` has no `flag`, which means exactly that. Docker Agent reads the task from stdin only when that argument is `-`, so the invocation doesn't offer stdin.
 - `--json --last` prints only the answer, as one JSON value: an object when the agent has `output.schema`, a string otherwise. It isn't `solaria.sh/result/v1`, so the invocation has no `result`, as with `gitagent`. Its exit codes are UNVERIFIED.
 - A read-only workspace is mounted `:ro`, and its `filesystem` toolset is `readonly: true`.
 
 ### Endpoints
 
-The provider implements `EndpointHost` (ADR 0028). For each Endpoint the Target lists, apply starts a container from the agent's image, running its other entry point:
+The provider implements `EndpointHost` (ADR 0028). For each Endpoint the Target lists, apply starts a container, `solaria-<target>.<endpoint>`, from the agent's image, running its other entry point:
 
 ```
-serve a2a --listen <endpoint>:8082 --auth-token "$SOLARIA_ENDPOINT_TOKEN" /opt/solaria/agent/agent.yaml
+t="$TOKEN_SECRET"; unset TOKEN_SECRET; exec docker-agent serve a2a --listen <endpoint>:8082 --auth-token "$t" --agent <agent> --safety restricted /opt/solaria/agent/<agent>.yaml
 ```
 
-- `--listen <endpoint>:8082` makes the card advertise the container's address on the target's network. Listening on every address makes it advertise `localhost`, which other containers can't reach.
-- The container's command runs through `sh -c`, so the token, the value of the endpoint's `tokenSecret`, reaches the server from the container's environment, never from Solaria's arguments.
-- `DOCKER_AGENT_DATA_DIR` is on a `tmpfs`. Docker Agent keeps each A2A `contextId`'s conversation in a database there, so a restart forgets every conversation, as ADR 0028 says.
-- The root filesystem is read-only, with the user's home and `/tmp` on a `tmpfs` (UNVERIFIED).
-- `--cors-origin` is set so browsers can't call the endpoint from other pages (the value that does this is UNVERIFIED).
+- `--listen <endpoint>:8082` makes the card advertise the container's address on the target's network, where the endpoint's name is the container's alias. Listening on every address makes it advertise `localhost`, which other containers can't reach.
+- `serve a2a` takes its token only as an argument. The container's command runs through `sh -c`, so the token, the value of the endpoint's `tokenSecret`, reaches the server from the container's environment, never from Solaria's arguments, and the shell unsets the variable before Docker Agent starts, so its tools don't inherit it. An agent with `shell` can still read the server's arguments, so the provider's page says to give an endpoint's agent no shell.
+- Apply reads the token, the agent's secrets and its models' API keys from the target's secret source, and passes them through docker's environment. An agent whose MCP server needs an OAuth sign-in fails plan: a run reads the access token once, when it starts, and a server runs for days. So does a token secret the agent itself uses.
+- The container mounts the workspace the target binds in `inputs.workspace.path`. Nobody starts an endpoint's server from a folder, so without one, plan fails.
+- Docker Agent keeps each A2A `contextId`'s conversation in its data folder, in the container's own layer, so an apply that replaces the container forgets every conversation.
+- CORS stays off, which Docker Agent does when `--cors-origin` is empty, so browsers can't call the endpoint from other pages.
+- A read-only root filesystem is left to the integration test, which must show what Docker Agent writes outside its data folder.
 
-The endpoint's port on the host, its network and the rest of its lifecycle follow ADR 0028.
+Nothing is published on the machine. The network, drift and the rest of the endpoint's lifecycle follow ADR 0028.
 
 ### Settings
 
 | Setting | Default | |
 |---|---|---|
-| `providers.docker-agent.version` | `1.163.0` | The Docker Agent version. A version Solaria has no checksum for also needs `sha256`. |
-| `providers.docker-agent.sha256` | the pinned checksum | Per platform, for a version Solaria doesn't know |
+| `providers.docker-agent.version` | `1.163.0` | The Docker Agent version. A version Solaria has no digest for also needs `digest`. |
+| `providers.docker-agent.digest` | the pinned digest | The sha256 digest of the `docker/docker-agent:<version>` image index, for a version Solaria doesn't know |
 | `providers.docker-agent.platform` | `linux/amd64` | Or `linux/arm64` |
 | `providers.docker-agent.gateways.<prefix>` | none | `baseURL` and `apiType` of an OpenAI-compatible gateway |
 

@@ -93,7 +93,7 @@ None of today's providers serves `a2a`. `claude-agent-sdk`, `gitagent`, `claude-
 
 ### Digest, state and lifecycle
 
-- **Digest.** An endpoint has its own digest, over its agent's name, its protocol, the name of its token secret and its provider fields for the target's provider. It's in neither of the agent's digests, so adding an endpoint never redeploys the agent. Plan JSON shows the digest, and the lock file pins it per target, as it pins routines (ADR 0013).
+- **Digest.** An endpoint has its own digest, over its agent's name, its protocol, the name of its token secret and its provider fields for the target's provider. Its description is for people, so it isn't in the digest. It's in neither of the agent's digests, so adding an endpoint never redeploys the agent. Plan JSON shows the digest, and the lock file pins it per target, as it pins routines (ADR 0013).
 - **State.** An Endpoint is host-backed (ADR 0004). It gets an `endpoints` entry in the target's state, with its host ID, its digest and its binding.
 - **Order.** The engine creates and updates endpoints after the agents they serve, and deletes them before.
 - **Following the agent.** An endpoint follows its agent's binding. When apply rebuilds the agent's image, it restarts the endpoint on the new image, and plan says why.
@@ -106,7 +106,7 @@ For each endpoint a target lists, a provider that serves it:
 1. **Starts the server.** The provider starts a container with a restart policy, whose process is the runtime's own server, such as `docker agent serve a2a`. That command belongs to the runtime: Solaria has no server of its own. `solaria apply` starts the container, as it starts the `managed-agents` self-hosted worker (ADR 0012), and runs nothing inside it.
 2. **Gives it an address.** The provider puts the target's endpoints on one docker network per target, `solaria-<target>`, each reachable by the endpoint's name. The network is created with the first endpoint and removed after the last. It also makes the runtime advertise an address others can reach: A2A clients send calls to the address in the card, not to the URL they were given. Docker Agent, for example, advertises `localhost` when it listens on every address, and its own address on the network when it listens on its name.
 3. **Passes the token.** The token's value goes to the runtime's own authentication, through docker's environment. It never appears in Solaria's arguments, state or output, so the person who applies must have it.
-4. **Runs setup once.** An Environment's setup steps (ADR 0022) run once, when the endpoint starts and before its server listens, not before each task. A step that fails stops the endpoint, and refresh reports it as drift.
+4. **Runs setup once.** An Environment's setup steps (ADR 0022) run once, when the endpoint starts and before its server listens, not before each task. A step that fails stops the server; a container placement's restart policy then runs the steps again, and refresh reports a stopped endpoint as drift.
 5. **Sets the card's version, where it can.** Where the runtime lets the provider set it, the card's version is the agent's `resolvedDigest`, so a caller can check which definition will answer. Docker Agent doesn't allow it, so there `solaria status` is where to check.
 
 ### Status
@@ -116,9 +116,9 @@ For each endpoint a target lists, a provider that serves it:
 - the endpoint's address on the target's network;
 - its address on the machine, when the provider publishes one;
 - the name of its token secret;
-- whether it's running.
+- the digest `solaria.lock` pins it to, in a locked target.
 
-`status -o json` has the same. An agent with an endpoint still has its recorded command, where its provider records one: that stays the manual way to start it.
+`status -o json` has the same. Like the rest of `status`, it reads only the state, so whether an endpoint is still running is what `plan` says: refresh reads each endpoint back, and a stopped one is drift. An agent with an endpoint still has its recorded command, where its provider records one: that stays the manual way to start it.
 
 ### What Solaria doesn't do
 
