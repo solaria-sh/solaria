@@ -33,5 +33,6 @@ Each significant design decision is recorded here using [MADR](https://adr.githu
 | [0027](0027-claude-code-provider-agent-files.md) | The `claude-code` provider writes agent files into a person's own Claude Code | accepted |
 | [0028](0028-a2a-endpoints.md) | An Endpoint lets other systems send an agent work over A2A | proposed |
 | [0029](0029-docker-agent-provider.md) | The `docker-agent` provider: Docker Agent in a container, with A2A endpoints | proposed |
+| [0030](0030-launcher-reports-status.md) | The `claude-agent-sdk` launcher reports its status through OSC 7501 | proposed |
 
 ADRs 0005–0009 were revised on 2026-11-04 with findings from the [M1 spikes](../spikes/). ADR 0008 records the digest input format since M3.
