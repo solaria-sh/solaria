@@ -35,5 +35,6 @@ Each significant design decision is recorded here using [MADR](https://adr.githu
 | [0029](0029-docker-agent-provider.md) | The `docker-agent` provider: Docker Agent in a container, with A2A endpoints | proposed |
 | [0030](0030-launcher-reports-status.md) | The `claude-agent-sdk` launcher reports its status through OSC 7501 | proposed |
 | [0031](0031-herdr-placement.md) | A `herdr` placement: `process` runs on any machine Herdr reaches | proposed |
+| [0033](0033-gateways.md) | A Gateway handles how callers reach an agent's endpoints | proposed |
 
 ADRs 0005–0009 were revised on 2026-11-04 with findings from the [M1 spikes](../spikes/). ADR 0008 records the digest input format since M3.
