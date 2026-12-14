@@ -58,7 +58,7 @@ For each agent a caller lists, plan looks in the caller's target for:
 
 1. **The agent.** The target must receive it (`spec.agents`). If it doesn't, plan fails: the caller has no one to call there.
 2. **Its endpoint.** The target must serve an `a2a` Endpoint for it. ADR 0028 allows at most one per agent and protocol in a target, so the choice is never ambiguous. If there's none, plan fails, naming the agent and suggesting an Endpoint for it.
-3. **How to reach it.** The endpoint's address on the target's network, and how callers authenticate: its gateway's token secret (ADR 0033), or its own `tokenSecret` (ADR 0028).
+3. **How to reach it.** The endpoint's address on the target's network, and how callers authenticate: behind a gateway, the caller's own token secret, from the gateway's `auth.callers` (ADR 0033), or else the endpoint's own `tokenSecret` (ADR 0028). A caller that calls through a gateway that doesn't list it fails plan, naming the gateway. The calls also decide what each caller's token reaches: the gateway lets it reach only the endpoints of the agents the caller lists.
 
 Then the caller's provider renders one A2A tool per agent, with the address and the token secret's name. The callee doesn't have to be on the same provider: A2A is the contract, so a caller on one provider can reach an agent served by another, as long as both are in the target and on its network.
 
@@ -89,10 +89,12 @@ Providers without an A2A client fail plan for any agent with `spec.tools.agents`
       url: http://code-owner:8082
       allow_private_ips: true
       headers:
-        Authorization: "Bearer ${env.APPSEC_A2A_TOKEN}"
+        Authorization: "Bearer ${env.TRIAGE_APPSEC_TOKEN}"
   ```
 
   Docker Agent reads the agent's card when the run starts and gives the agent one tool per skill on it. The URL and the variable's name are in the rendered file; the token's value isn't.
+- **Safety mode.** Runs use `--safety restricted`, which denies any tool Docker Agent can't classify as safe, and a call to another agent is one. So the agent file allows each called agent's tools by their prefix, such as `code_owner_*`, and nothing else is widened.
+- **Tool names.** A Docker Agent card has one skill, named after the agent twice, and the toolset adds the agent's name as a prefix, so calling `code-owner` gives `code_owner_code_owner_code_owner`. The prefix keeps names unique and scopes the allow rule, whatever the callee's card says. Some model APIs, OpenAI's among them, reject tool names over 64 characters, so plan fails a call to an agent whose name is longer than 20 characters.
 - **The network.** Every way the caller runs joins the target's network, `solaria-<target>`: the recorded command gets `--network solaria-<target>`, and an endpoint the caller serves itself already runs there, in its gateway's namespace (ADR 0033).
 - **The secret.** The token secret's value reaches the container through docker's environment, as every other secret does, so the person who runs the recorded command needs it.
 
@@ -110,7 +112,7 @@ Providers without an A2A client fail plan for any agent with `spec.tools.agents`
 
 ### What this doesn't cover
 
-- **Who is calling.** Endpoints behind a gateway share its token (ADR 0033), so the callee can't tell its callers apart, and a caller with the token can reach every endpoint behind that gateway. Per-caller credentials are a gateway feature for a later ADR.
+- **Short-lived identity.** Each caller has its own token (ADR 0033), but it's static, and the caller's runtime holds it. A proxy beside each caller that holds its credential, with mutual TLS, is for a later ADR.
 - **Approvals for calls.** `permissions.ask` doesn't cover calls to agents yet.
 - **Calls across targets.** A caller reaches agents in its own target only. Another target's endpoint is an outside system, reached as outside systems are.
 - **Agents that can't be served.** An agent on a provider that can't serve `a2a` can't be called. A gateway provider that serves such agents is the protocol-adapter case ADR 0033 leaves for later.
@@ -121,13 +123,14 @@ Providers without an A2A client fail plan for any agent with `spec.tools.agents`
 - Good, because plan catches the combinations that can't work, such as a Docker Agent caller and an endpoint without a gateway, instead of the agent finding out at run time.
 - Good, because the call goes straight from the caller's runtime to the gateway and the callee. Solaria isn't running.
 - Bad, because a caller's tools depend on another agent being served in the same target, so moving an agent between targets means moving the agents it calls, or its plan fails.
-- Bad, because the caller holds the gateway's token, so an agent with a shell tool could read it and call any endpoint behind that gateway.
+- Good, because each caller's token reaches only the agents it lists, enforced by the gateway, not by the caller's instructions.
+- Bad, because the caller holds its own token, so an agent with a shell tool could read it, though it reaches only the agents that caller calls.
 - Bad, because the callee's card decides the tools' names and descriptions, so a callee's skills can change the caller's tools without a change to the caller.
 
 ### Confirmation
 
 - `validate` tests: an unknown agent, an agent listing itself, the cycle warning, and a target override naming an agent the caller doesn't call.
-- Plan testscripts: a callee the target doesn't receive, a callee with no endpoint, and a `docker-agent` caller of an endpoint without a gateway, each failing with the message above.
+- Plan testscripts: a callee the target doesn't receive, a callee with no endpoint, a `docker-agent` caller of an endpoint without a gateway, and a caller its gateway doesn't list, each failing with a message that names the fix.
 - Golden tests of the `docker-agent` agent file with an `a2a` toolset, and of the recorded command joining the target's network.
 - The integration test from ADR 0033 extends to a real call: `solaria apply` on a project where a triage agent calls a code owner behind a gateway, then a task for triage that only the code owner can answer.
 
